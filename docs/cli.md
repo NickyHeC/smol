@@ -143,12 +143,15 @@ permission to exec, connect, or expect the workload to respond.
 A series is one named agent in one project. Publishing builds a numbered
 version of it, new sessions start from the current version, and a session keeps
 its machine and context from one turn to the next. These commands are cloud
-only; `--tenant ID` selects an organization, and commands that print a series
-or version take `--json`.
+only; `--tenant ID` selects an organization, and commands that print a series,
+version or session take `--json`.
 
 ```sh
 smol agent series create reviewer --project web --credential anthropic
 smol agent publish reviewer --harness claude-code --instructions AGENT.md --setup setup.sh
+smol agent run reviewer "Review the open changes" --name monday
+smol agent run reviewer "Now fix what you found" --name monday
+smol agent rm monday
 ```
 
 | Command | Description |
@@ -159,6 +162,12 @@ smol agent publish reviewer --harness claude-code --instructions AGENT.md --setu
 | `smol agent series rm <name>` | Delete a series that has no sessions left. |
 | `smol agent publish <series>` | Build a version and make it current once it is ready. A failed build prints the end of its output, exits non-zero and leaves the current version in place. Describe it with `--harness`, `--model`, `--program`, `--instructions FILE`, `--setup FILE`, `--net`, `--allow-host`, `--build-host`, `--cpus`, `--mem` and `--arch`, or capture a running cloud machine with `--from-machine MACHINE`. `--no-promote` leaves the current version as it is; `--no-wait` returns once the build has started. |
 | `smol agent promote <series> <version>` | Make a ready version current, an older one included. |
+| `smol agent run <series> [prompt]` | Start a session and send it a prompt, or only start it. The answer goes to stdout and tool activity to stderr; a failed turn exits non-zero. `--name` reuses a session, `--version N` starts from a version that is not current, `--timeout SECONDS` limits the turn, `--rm` ends the session afterwards. Interrupting the command does not stop the turn. |
+| `smol agent ls` | List sessions (`--series NAME` for one series). |
+| `smol agent get <name>` | Show a session's status with the reason, its turns, and what it takes next. |
+| `smol agent rm <name>` | Cancel the running turn if there is one, then delete the session and its machine. |
+| `smol agent recover <name>` | Continue a failed session from its newest checkpointed turn as a new session (`--as NAME`), keeping the failed one. When no turn finished, delete the session and start it again under its name. |
+| `smol agent detach <name>` | Turn the session's machine into a plain cloud machine. This cannot be undone. |
 
 ## Config — `smol config …`
 

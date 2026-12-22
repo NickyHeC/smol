@@ -67,7 +67,7 @@ enum Commands {
     /// Manage machines on the smolfleet cloud (deploy, ls, rm, scale, shell)
     Cloud(commands::cloud::CloudCmd),
 
-    /// Publish managed agents on Smol Cloud
+    /// Publish and run managed agents on Smol Cloud
     Agent(commands::agent::AgentCmd),
 
     /// Mount and manage Smol Cloud filesystems
