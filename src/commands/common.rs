@@ -819,7 +819,7 @@ pub fn namespaced_repo(
     }
 }
 
-/// Resolve an artifact reference supplied either positionally (`smol pull
+/// Resolve an artifact reference supplied either positionally (`smol pack pull
 /// alpine:latest`) or via the legacy `--ref` flag. Commands declare both with
 /// `conflicts_with`, so clap rejects passing both; this just requires that one
 /// was given.
@@ -829,7 +829,7 @@ pub fn require_ref<'a>(
 ) -> anyhow::Result<&'a str> {
     positional
         .or(flag)
-        .ok_or_else(|| anyhow::anyhow!("a reference is required, e.g. `smol pull alpine:latest`"))
+        .ok_or_else(|| anyhow::anyhow!("a reference is required, e.g. `myapp:v1`"))
 }
 
 #[cfg(test)]
