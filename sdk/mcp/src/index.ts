@@ -274,7 +274,7 @@ server.registerTool(
   "smol_credentials",
   {
     title: "Set a machine's credentials",
-    description: `Replace the credentials attached to a machine with exactly these names, while it runs: an added one is usable on its next request, one left out stops working. The machine sees only a placeholder variable; the real value is added to HTTPS requests to that credential's hosts. ${offeredDescription}`,
+    description: `Replace the credentials attached to a machine with exactly these names, while it is created, stopped or running. A running machine takes the change at once: an added one is usable on its next request, one left out stops working. Locally, a machine that booted with no credentials takes them from its next start. The machine sees only a placeholder variable; the real value is added to HTTPS requests to that credential's hosts. ${offeredDescription}`,
     inputSchema: {
       machine: z.string(),
       credentials: z.array(z.string()).describe("Every credential name the machine should have; [] removes them all."),
@@ -350,7 +350,7 @@ server.registerTool(
       "Fork a running machine into an independent child that continues from the exact same state: same files, same processes, same memory. Takes about a tenth of a second and costs only what the child later changes. Use it before a risky or exploratory step, then keep working in the child or smol_delete it. The child is itself branchable.",
     inputSchema: {
       source: z.string(),
-      name: z.string().optional().describe("Child name (default: `<source>-b<n>`)."),
+      name: z.string().optional().describe("Child name (default: `<source>-b<n>-<time>`)."),
     },
   },
   async (args) => {
@@ -379,7 +379,7 @@ server.registerTool(
       output: z
         .string()
         .optional()
-        .describe("Checkpoint path on the host (default: ~/.smol/checkpoints/<machine>-<time>.smolcheckpoint). Ignored on the cloud target."),
+        .describe("Checkpoint path on the host (default: ~/.smol/checkpoints/<machine>-<time>.smolcheckpoint). Local target only: cloud checkpoints are managed by Smol Cloud and returned by id, and passing it there is an error."),
     },
   },
   async (args) => {
@@ -473,7 +473,7 @@ server.registerTool(
   {
     title: "Copy out of a machine",
     description:
-      "Copy a directory (or file) from a machine to a host directory. Use it to bring a branch's results back after reviewing them; nothing leaves a machine unless you call this. Only regular files and directories are written, never through a symlink; links, devices and FIFOs in the machine are skipped and listed.",
+      "Copy a directory (or file) from a machine to a host directory. Use it to bring a branch's results back after reviewing them. Only regular files and directories are written, never through a symlink; links, devices and FIFOs in the machine are skipped and listed.",
     inputSchema: {
       machine: z.string(),
       guestPath: z.string().describe("Directory or file inside the machine."),
