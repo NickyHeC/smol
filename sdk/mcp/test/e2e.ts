@@ -15,6 +15,7 @@
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -72,6 +73,8 @@ async function main(): Promise<void> {
   const out = await mkdtemp(path.join(tmpdir(), "smol-mcp-out-"));
   await writeFile(path.join(work, "hello.txt"), "from the host\n");
   await writeFile(path.join(work, "junk.log"), "x".repeat(1000));
+  // An extended attribute, which macOS tar would otherwise carry in as `._hello.txt`.
+  if (process.platform === "darwin") execFileSync("xattr", ["-w", "com.smol.e2e", "1", path.join(work, "hello.txt")]);
   const stamp = Date.now().toString(36);
   const src = `mcp-e2e-${stamp}`;
   const created: string[] = [];
@@ -89,9 +92,10 @@ async function main(): Promise<void> {
     created.push(src);
     console.log(`  (create + workspace copy in ${Date.now() - t0}ms)`);
 
-    const ws = await call("smol_exec", { machine: src, command: "cat hello.txt && ls" });
+    const ws = await call("smol_exec", { machine: src, command: "cat hello.txt && ls -A" });
     check("workspace copied in, default workdir /workspace", ws.json?.exitCode === 0 && ws.json?.stdout.includes("from the host"), ws.body.slice(0, 300));
     check("exclude pattern honored", !ws.json?.stdout.includes("junk.log"), ws.json?.stdout);
+    check("no macOS ._ metadata files copied in", !ws.json?.stdout.includes("._"), ws.json?.stdout);
 
     const os = await call("smol_exec", { machine: src, command: "cat /etc/os-release | head -1" });
     check("image is the machine rootfs", os.json?.stdout.toLowerCase().includes("alpine"), os.json?.stdout);

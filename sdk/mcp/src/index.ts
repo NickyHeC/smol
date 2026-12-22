@@ -125,7 +125,9 @@ function host(
   input?: Buffer,
 ): Promise<{ stdout: Buffer; stderr: string; code: number }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"] });
+    // macOS tar packs extended attributes as `._name` files unless COPYFILE_DISABLE is set.
+    const env = { ...process.env, COPYFILE_DISABLE: "1" };
+    const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], env });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let size = 0;
