@@ -737,15 +737,8 @@ pub fn normalize_tenant(raw: &str) -> String {
         .collect()
 }
 
-/// Tenant namespace from the stored Auth0 identity token for `registry`
-/// (`org_id`, else `sub`), or `None` when there's no identity token.
-pub fn tenant_namespace(
-    registry: &str,
-    config: &smolvm::registry::RegistryConfig,
-) -> Option<String> {
-    let entry = config.registries.get(registry)?;
-    let jwt = entry.identity_token.as_ref()?;
-
+/// Tenant namespace for the Auth0 identity token `jwt` (`org_id`, else `sub`).
+pub fn tenant_namespace(registry: &str, jwt: &str) -> Option<String> {
     // Authoritative: ask the control plane who we are. The registry token
     // service grants push on `tenants/<canonical-id>/...` where the canonical
     // id is minted server-side at provisioning — it CANNOT be derived from the
@@ -802,18 +795,17 @@ fn me_tenant_namespace(registry: &str, jwt: &str) -> Option<String> {
 /// `library/`). Other registries and already-scoped repos pass through. Keeps a
 /// `smol push <name>` against smolmachines inside the tenant's namespace, which
 /// is all the registry token grants.
-pub fn namespaced_repo(
-    registry: &str,
-    repo: &str,
-    config: &smolvm::registry::RegistryConfig,
-) -> String {
+///
+/// `identity_token` is the one the registry client resolved, not the loaded
+/// config's copy, which a refresh while building the client leaves stale.
+pub fn namespaced_repo(registry: &str, repo: &str, identity_token: Option<&str>) -> String {
     if registry != smolvm::registry::SMOLMACHINES_REGISTRY {
         return repo.to_string();
     }
     if repo == "library" || repo.starts_with("library/") || repo.starts_with("tenants/") {
         return repo.to_string();
     }
-    match tenant_namespace(registry, config) {
+    match identity_token.and_then(|jwt| tenant_namespace(registry, jwt)) {
         Some(t) => format!("tenants/{t}/{repo}"),
         None => repo.to_string(),
     }
@@ -857,12 +849,10 @@ mod namespace_tests {
         // JWT payload {"sub":"google-oauth2|12345"} — the legacy fallback path.
         let payload = base64_url(br#"{"sub":"google-oauth2|12345"}"#);
         let jwt = format!("h.{payload}.s");
-        let mut cfg = smolvm::registry::RegistryConfig::default();
-        cfg.set_identity_token(SMOLMACHINES_REGISTRY, &jwt);
 
         // Point /v1/me at a dead port so the authoritative lookup fails fast.
         std::env::set_var("SMOL_CLOUD_API", "http://127.0.0.1:9");
-        let ns = super::tenant_namespace(SMOLMACHINES_REGISTRY, &cfg);
+        let ns = super::tenant_namespace(SMOLMACHINES_REGISTRY, &jwt);
         std::env::remove_var("SMOL_CLOUD_API");
 
         assert_eq!(ns.as_deref(), Some("google-oauth2-12345"));
@@ -875,17 +865,16 @@ mod namespace_tests {
 
     #[test]
     fn namespaced_repo_only_touches_bare_smolmachines_repos() {
-        let cfg = smolvm::registry::RegistryConfig::default();
-        assert_eq!(namespaced_repo("docker.io", "app", &cfg), "app");
+        assert_eq!(namespaced_repo("docker.io", "app", None), "app");
         assert_eq!(
-            namespaced_repo(SMOLMACHINES_REGISTRY, "tenants/x/app", &cfg),
+            namespaced_repo(SMOLMACHINES_REGISTRY, "tenants/x/app", None),
             "tenants/x/app"
         );
         assert_eq!(
-            namespaced_repo(SMOLMACHINES_REGISTRY, "library/python", &cfg),
+            namespaced_repo(SMOLMACHINES_REGISTRY, "library/python", None),
             "library/python"
         );
-        assert_eq!(namespaced_repo(SMOLMACHINES_REGISTRY, "app", &cfg), "app");
+        assert_eq!(namespaced_repo(SMOLMACHINES_REGISTRY, "app", None), "app");
     }
 }
 

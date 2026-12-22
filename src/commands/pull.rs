@@ -45,7 +45,7 @@ impl PullCmd {
         let repo = super::common::namespaced_repo(
             &parsed.registry,
             &parsed.repository(),
-            &settings.machines,
+            client.identity_token(),
         );
         let tag_or_digest = parsed
             .digest

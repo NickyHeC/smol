@@ -49,7 +49,7 @@ impl PushCmd {
         let repo = super::common::namespaced_repo(
             &parsed.registry,
             &parsed.repository(),
-            &settings.machines,
+            client.identity_token(),
         );
         let tag = parsed.tag.as_deref().unwrap_or("latest");
 
