@@ -93,12 +93,16 @@ export interface paths {
         };
         /**
          * Get the caller's account.
-         * @description Returns the caller's plan, effective limits, and period usage and spend. Requires the `usage:read` or `machine:read` scope.
+         * @description Returns the caller's plan (none on a sub-organization), effective limits, and period usage and spend. Requires the `usage:read` or `machine:read` scope, and `usage:read` on a sub-organization.
          */
         get: operations["account_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Close your account.
+         * @description Closes the signed-in person's own account for good: the card on file is taken off, the account is marked deleted, its API keys stop working, and its email, name and sign-in identity are erased, so signing in again later starts a new account. A suspended account is closed by writing to us, not here. Credit that was given to the account is dropped with it. Refused with nothing changed while the account holds machines, volumes, checkpoints or other resources, a plan subscription, an organization it owns, or credit it paid for. Needs a user login, not an API key.
+         */
+        delete: operations["account_close"];
         options?: never;
         head?: never;
         patch?: never;
@@ -118,6 +122,26 @@ export interface paths {
          * @description Stores where the account's first visit came from, once per account. Requires the `usage:read` or `machine:read` scope.
          */
         post: operations["account_attribution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/filesystem-browser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check the signed-in person's filesystem browser permission.
+         * @description Requires an enabled personal login and filesystem read access. A key cannot substitute for the login.
+         */
+        get: operations["filesystem_browser_access"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -173,9 +197,169 @@ export interface paths {
         };
         /**
          * List available plans.
-         * @description Returns the self-serve plans this account can move to, with prices and limits. Any valid API key.
+         * @description Returns the self-serve plans this account can move to, with prices and limits. Any valid API key except a limited one; a sub-organization's plan is its parent's, so there it answers 404.
          */
         get: operations["account_plans_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the account's metrics destination.
+         * @description Returns where the account's machine metrics are pushed and how the last export went; header values are never returned. Requires the `machine:read` or `usage:read` scope. 404 when no destination is set.
+         */
+        get: operations["account_telemetry_get"];
+        /**
+         * Set the account's metrics destination.
+         * @description Every running machine's CPU time, memory, disk, egress and open connections, and the CPU pressure of the nodes they run on, are then pushed as OTLP metrics over HTTP (JSON) to `<otlpEndpoint>/v1/metrics` every 30 seconds, with the given headers. Replacing the destination forgets the last export's outcome. Requires the `billing:write` scope; not available in a sub-organization. See docs/metrics-export.md.
+         */
+        put: operations["account_telemetry_set"];
+        post?: never;
+        /**
+         * Remove the account's metrics destination.
+         * @description Stops the exports. Requires the `billing:write` scope.
+         */
+        delete: operations["account_telemetry_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List agent series.
+         * @description Returns the series whose project the caller reaches. Requires `agent:run`, `agent:write` or `machine:read`.
+         */
+        get: operations["agent_series_list"];
+        put?: never;
+        /**
+         * Define an agent series.
+         * @description Names an agent once in the account and fixes the project its sessions land in. Requires `agent:write` on an unlimited credential.
+         */
+        post: operations["agent_series_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-series/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an agent series.
+         * @description Requires `agent:run`, `agent:write` or `machine:read` over the series' project.
+         */
+        get: operations["agent_series_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an agent series.
+         * @description Refused while a session started from it exists; detached records go with it. Requires
+         *     `agent:write` on an unlimited credential.
+         */
+        delete: operations["agent_series_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change how the platform manages an agent series' sessions.
+         * @description Requires `agent:write` for the series, as a series write key holds. An absent switch keeps
+         *     its value. Recovery and rollout apply to every session at once. The idle pause reaches
+         *     machines made afterwards.
+         */
+        patch: operations["agent_series_update"];
+        trace?: never;
+    };
+    "/v1/agent-series/{name}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote a version.
+         * @description Makes a ready version, newer or older, the one new sessions start from. Requires `agent:write`
+         *     for the series.
+         */
+        post: operations["agent_version_promote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-series/{name}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a series' versions.
+         * @description Newest first. Requires an agent scope for the series or `machine:read`; a key that only runs the
+         *     series reads them without the setup script and the build error.
+         */
+        get: operations["agent_version_list"];
+        put?: never;
+        /**
+         * Publish a version.
+         * @description Builds the spec into a checkpoint in the series' project, as the series, and makes it current
+         *     once ready unless `promote=false`. Requires `agent:write` for the series.
+         *
+         *     With `fromMachine` the version is captured instead (`kind: captured`): the machine is
+         *     checkpointed as the caller, that checkpoint is restored as the series binding exactly the
+         *     series' credentials, the instructions are written and the harness must answer `--version`
+         *     (a `command` harness must be on the path).
+         *     The machine must be in the series' project, bind every series credential, be started, hold
+         *     no cache disk and no volume but its own disk, and reach hosts rather than address ranges; its
+         *     network, with the harness's own hosts added, and its size become the version's. Also requires
+         *     `machine:read` and `machine:create` over the machine, so never a series key.
+         */
+        post: operations["agent_version_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-series/{name}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a version.
+         * @description Its spec, status and build error. Requires an agent scope for the series or `machine:read`; a key
+         *     that only runs the series reads it without the setup script and the build error.
+         */
+        get: operations["agent_version_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -193,13 +377,15 @@ export interface paths {
         };
         /**
          * List agents.
-         * @description Returns the agents in the caller's account. Requires the `machine:read` scope.
+         * @description Returns the agents in the caller's account. Requires the `machine:read` scope; a key with an
+         *     agent scope and without `machine:read` lists only the sessions of the series it reaches.
          */
         get: operations["agent_list"];
         put?: never;
         /**
          * Create an agent.
-         * @description Creates a managed agent and the machine it runs in. Requires the `machine:create` scope.
+         * @description Creates a managed agent and the machine it runs in. Requires the `machine:create` scope; a
+         *     session of a series also starts on `agent:run` for that series.
          */
         post: operations["agent_create"];
         delete?: never;
@@ -217,14 +403,19 @@ export interface paths {
         };
         /**
          * Get an agent.
-         * @description Returns one agent's state and its machine. Requires the `machine:read` scope.
+         * @description Returns one agent's state and its machine. Requires the `machine:read` scope, `agent:run` for
+         *     the agent's series, or a view token minted for this agent (see `POST /v1/agents/{name}/view-token`).
          */
         get: operations["agent_get"];
         put?: never;
         post?: never;
         /**
          * Delete an agent.
-         * @description Deletes the agent and its machine. Requires the `machine:delete` scope.
+         * @description Deletes the agent and its machine, and within a few minutes what automatic recovery kept
+         *     of it. Requires the `machine:delete` scope, or `agent:run` for the agent's series; without
+         *     `machine:delete`, a session still starting with no machine recorded, or rewinding, answers
+         *     409 until the cleanup loop has cleaned it up. A rewind abandoned for more than 20 minutes
+         *     is undone, and the session reads ready again.
          */
         delete: operations["agent_delete"];
         options?: never;
@@ -243,9 +434,75 @@ export interface paths {
         put?: never;
         /**
          * Branch an agent.
-         * @description Creates a new agent from a live copy-on-write branch of this agent's machine. Requires the `machine:create` scope.
+         * @description Creates a new agent from the checkpoint of one of this agent's turns, with the turns up to it.
+         *     A failed agent may be branched; it stays failed. Requires the `machine:create` scope, or an
+         *     agent scope for the agent's series.
          */
         post: operations["agent_branch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{name}/desktop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show an agent's desktop.
+         * @description For a session created with `desktop`: upgrades to a WebSocket carrying the screen of the agent's machine as RFB (the VNC protocol) in binary frames, which a browser VNC client such as noVNC draws. `machine:read`, `agent:run` for the agent's series, or a view token minted with `desktop` for this agent, watches: what its client types, clicks or pastes is dropped here. `machine:exec`, `agent:write` for the agent's series, or a token minted with `control`, also works the screen.
+         */
+        get: operations["agent_desktop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{name}/detach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Detach an agent session from the platform.
+         * @description Its machine stays as a plain machine in the same project, renamed `detached-<session>-<suffix>`
+         *     and without an idle timer, keeping its credentials, disk and network; the session's turn
+         *     checkpoints become ordinary checkpoints. The record reads `detached` until deleted, and no
+         *     recovery, retirement, turn or token reaches it. From `ready`, or `failed` with a machine left.
+         *     Requires `agent:write` for the series or `machine:create`, on an unlimited credential.
+         */
+        post: operations["agent_detach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{name}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream a whole agent session.
+         * @description One stream for a page that shows a session: it replays the session's turns and their events, follows the running turn, and stays open for the turns after it. Requires the `machine:read` scope, `agent:run` for the agent's series, or a view token minted for this agent, whose stream closes within seconds of the token expiring or being revoked.
+         */
+        get: operations["agent_events"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -263,9 +520,50 @@ export interface paths {
         put?: never;
         /**
          * Fork an agent.
-         * @description Alias of branch: creates a new agent from a live branch of this agent's machine. Requires the `machine:create` scope.
+         * @description Alias of branch: creates a new agent from the checkpoint of one of this agent's turns. Requires
+         *     the `machine:create` scope, or an agent scope for the agent's series.
          */
         post: operations["agent_fork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{name}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream an agent's machine log.
+         * @description Streams the session's machine console output as server-sent events, setup output included, with the query of `GET /v1/machines/{id}/logs`. Requires the `machine:read` scope, or `agent:write` for the agent's series: a key that only runs the series does not read it.
+         */
+        get: operations["agent_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{name}/machine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an agent's machine.
+         * @description Returns the session's machine as it is now: its state (`deleted` once gone), who paused it, its size and last activity, with its usage and cost so far this billing period for a caller that may read usage: a `machine:read` caller not limited to projects, or a write key of the session's own series (`agent:write:<series>`). Requires the `machine:read` scope, or an agent scope for the agent's series.
+         */
+        get: operations["agent_machine"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -283,7 +581,8 @@ export interface paths {
         put?: never;
         /**
          * Pause an agent.
-         * @description Checkpoints and stops the agent's machine so it can resume later. Requires the `machine:create` scope.
+         * @description Checkpoints and stops the agent's machine so it can resume later. Requires the
+         *     `machine:create` scope, or `agent:run` for the agent's series.
          */
         post: operations["agent_pause"];
         delete?: never;
@@ -303,7 +602,8 @@ export interface paths {
         put?: never;
         /**
          * Resume an agent.
-         * @description Starts a paused agent's machine from its checkpoint. Requires the `machine:create` scope.
+         * @description Starts the agent's machine: a paused one from its checkpoint, a stopped one from its disk, and one
+         *     in error again. Requires the `machine:create` scope, or `agent:run` for the agent's series.
          */
         post: operations["agent_resume"];
         delete?: never;
@@ -323,9 +623,30 @@ export interface paths {
         put?: never;
         /**
          * Rewind an agent.
-         * @description Restores the agent to an earlier turn's checkpoint. Requires the `machine:create` scope.
+         * @description Restores the agent to an earlier turn's checkpoint. Requires the `machine:create` scope, or
+         *     `agent:run` for the agent's series.
          */
         post: operations["agent_rewind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{name}/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a terminal in an agent's machine.
+         * @description Upgrades to a WebSocket running a shell on a pseudo-terminal in the machine the agent runs on, beside the agent; it does not stop a turn in progress. Requires the `machine:exec` scope, `agent:write` for the agent's series, or a view token minted with `control` for this agent.
+         */
+        get: operations["agent_terminal"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -343,7 +664,8 @@ export interface paths {
         put?: never;
         /**
          * Send an agent a turn.
-         * @description Starts a new turn with the given input. Requires the `machine:exec` scope.
+         * @description Starts a new turn with the given input. Requires the `machine:exec` scope, or `agent:run` for
+         *     the agent's series.
          */
         post: operations["agent_turn_send"];
         delete?: never;
@@ -363,7 +685,8 @@ export interface paths {
         put?: never;
         /**
          * Cancel an agent turn.
-         * @description Stops a turn that is still running. Requires the `machine:create` or `machine:exec` scope.
+         * @description Stops a turn that is still running. Requires both the `machine:create` and `machine:exec`
+         *     scopes, or `agent:run` for the agent's series.
          */
         post: operations["agent_turn_cancel"];
         delete?: never;
@@ -381,11 +704,51 @@ export interface paths {
         };
         /**
          * Stream an agent turn's events.
-         * @description Returns the events a turn produced, streaming while it runs. Requires the `machine:read` scope.
+         * @description Returns the events a turn produced, streaming while it runs; a turn that finished more than 30 days ago loses its events at the next hourly cleanup and keeps its prompt and result. Requires the `machine:read` scope, `agent:run` for the agent's series, or a view token minted for this agent, whose stream closes within seconds of the token expiring or being revoked.
          */
         get: operations["agent_turn_events"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{name}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an agent's usage.
+         * @description As `GET /v1/agents/{name}/machine`, with `turnCostUsd`, the sum of the costs the session's harness reported for its turns. Requires the `machine:read` scope, or an agent scope for the agent's series.
+         */
+        get: operations["agent_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{name}/view-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mint an agent view token.
+         * @description Returns a short-lived API key that reads this one agent, its turns and their events, and nothing else, for a browser the account does not control. Requires the `machine:read` scope, or `agent:run` for the agent's series. The token never outlives the key that mints it, and revoking that key revokes the token.
+         */
+        post: operations["agent_view_token"];
         delete?: never;
         options?: never;
         head?: never;
@@ -407,7 +770,7 @@ export interface paths {
         put?: never;
         /**
          * Create an API key.
-         * @description Mints a scoped API key; the plaintext secret is returned once, and a key never carries more scopes than its creator holds. Requires the `members:write` scope (owner or admin).
+         * @description Mints a scoped API key; the plaintext secret is returned once. A key holds at least one scope: `scopes` left out or empty inherits the ones a key may carry that the caller holds, and a mint that would grant none is refused with 422. A key carries no more scopes than its creator holds, except on a sub-organization, where the bound is what the key's holder holds there: an owner or admin of the parent mints the sub-organization's own key, which holds `machine:exec` and `machine:files` although the minter does not, and the mint is in the sub-organization's audit log. Requires the `members:write` scope (owner or admin).
          */
         post: operations["apikey_create"];
         delete?: never;
@@ -436,6 +799,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/apikeys/{id}/reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an API key's reach.
+         * @description Replaces where a key reaches: `{"limited": false}` for every machine its holder reaches, or a limited list of projects and machines. Takes effect on the key's next request, and on its open sockets and streams within 30 seconds; with the auth cache enabled, another replica applies a key's own limit within the cache's TTL. Requires a user login, not an API key, and the `members:write` scope (owner or admin).
+         */
+        put: operations["apikey_reach"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out a console login.
+         * @description Refuses every access token this console login was issued up to now, the one on this request included, on every later request, and closes the log streams and terminals they opened within seconds. Signing in again issues a token that works. For a console session only: an API key is revoked by deleting it.
+         */
+        post: operations["auth_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/ws-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mint a WebSocket ticket.
+         * @description A browser cannot set an `Authorization` header on `new WebSocket()`, so instead of putting its token in the URL, where proxies and logs keep it, it mints a ticket here and passes that as the `ws_ticket` query parameter on the upgrade. The ticket stands in for the credential this request carries, in the account it names, for one WebSocket, and lapses unused after `expiresInSeconds`. Requires an `Authorization` header; any valid credential may mint one.
+         */
+        post: operations["auth_ws_ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/auto-recharge": {
         parameters: {
             query?: never;
@@ -445,7 +868,7 @@ export interface paths {
         };
         /**
          * Get auto-recharge settings.
-         * @description Returns the tenant's opt-in auto-recharge settings. Requires the `usage:read` or `machine:read` scope.
+         * @description Returns the tenant's opt-in auto-recharge settings. Requires the `usage:read` or `machine:read` scope, and `usage:read` on a sub-organization.
          */
         get: operations["auto_recharge_get"];
         put?: never;
@@ -474,7 +897,11 @@ export interface paths {
         get: operations["billing_card_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove the card on file.
+         * @description Takes the card off the account so it can no longer be charged, and turns automatic top-up off. Refused while a plan subscription is billed to the card, or while an account that has not made a payment has machines running. Answers 204 whether or not a card was on file. Requires the `billing:write` scope.
+         */
+        delete: operations["billing_card_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -588,6 +1015,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get capacity.
+         * @description Returns the caller's machine count and started memory, and for each running branchable machine the free memory left for branches on its node, so a fan-out can be sized before it starts. Requires the `machine:read` scope.
+         */
+        get: operations["capacity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all checkpoints.
+         * @description Returns every checkpoint the caller owns, newest first, including those whose
+         *     machine has since been deleted (`machineDeleted`), which stay restorable until
+         *     deleted themselves. Requires the `machine:read` scope.
+         */
+        get: operations["checkpoint_list_all"];
+        put?: never;
+        /**
+         * Upload a checkpoint.
+         * @description Starts uploading a `.checkpoint` file captured outside the cloud, such as a
+         *     machine checkpointed on a laptop. `PUT` each consecutive `partSizeBytes`
+         *     slice of the file to the matching URL, then complete the upload. Requires the
+         *     `machine:create` scope.
+         */
+        post: operations["portable_checkpoint_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/check-format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check reader support before pausing a local source.
+         * @description This read-only check reserves no resources; placement, capacity, CPU and
+         *     device compatibility are validated again during restore.
+         */
+        post: operations["portable_checkpoint_check_format"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/checkpoints/{id}": {
         parameters: {
             query?: never;
@@ -607,6 +1104,27 @@ export interface paths {
          * @description Deletes a stored checkpoint. Requires the `machine:delete` scope.
          */
         delete: operations["portable_checkpoint_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a checkpoint upload.
+         * @description Joins the uploaded parts and reads the checkpoint's manifest. The checkpoint
+         *     is then `available` and can be restored. Requires the `machine:create` scope.
+         */
+        post: operations["portable_checkpoint_complete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -643,9 +1161,178 @@ export interface paths {
         put?: never;
         /**
          * Restore a checkpoint.
-         * @description Creates a new machine from a checkpoint. Requires the `machine:create` scope.
+         * @description Creates a new machine from a checkpoint. Requires the `machine:create` scope, or on a sub-organization `machine:files`.
+         *
+         *     `ports`, `labels`, `credentials`, `env`, `autoStopSeconds` and `idleAction`
+         *     are checked as on create, before anything is created. Left out, the machine
+         *     publishes the checkpoint's ports and binds its machine's credentials, and
+         *     has no labels or env and the default idle behaviour. Processes already in
+         *     the checkpoint keep the environment and credential placeholders they were
+         *     captured with; only processes started after the restore see `env`.
          */
         post: operations["portable_checkpoint_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/{id}/restores/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a committed checkpoint restore.
+         * @description Resolves a lost restore response by the caller's recovery key in the selected
+         *     account; requires `machine:read` and never starts or creates a machine.
+         *     A 404 is not proof of failure because the original request may still commit.
+         *     The receipt survives first start and soft deletion while machine history is
+         *     retained; its pending checkpoint is an observation, not an execution lease.
+         */
+        get: operations["portable_checkpoint_restore_receipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/{id}/restores/{request_id}/execution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Observe the running guest's boot identity for a committed restore.
+         * @description Requires machine:read and machine:exec. Never starts or resumes a machine;
+         *     compare bootId with the guest identity recorded before checkpoint capture.
+         *     This is an observation, not a guarantee against a later lifecycle change.
+         */
+        get: operations["portable_checkpoint_execution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/{id}/restores/{request_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume the current saved execution of a tracked restore, after its first start.
+         * @description Requires machine:create; checkpointId must match the observed pausedCheckpointId.
+         *     Claims atomically, never replays the original capture or falls back to a cold boot.
+         *     Inspect the receipt after an ambiguous response; do not use ordinary start as fallback.
+         */
+        post: operations["portable_checkpoint_restore_resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/{id}/restores/{request_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the exact saved execution from a restore receipt.
+         * @description Requires `machine:create` and an unplaced machine still awaiting the first
+         *     start of this checkpoint in the selected account; the check and start claim
+         *     are atomic and dispatch refuses a missing or replaced checkpoint rather than
+         *     falling back to a fresh boot. The accepted boot outlives a lost HTTP response.
+         *     On an ambiguous response, inspect the receipt and machine instead of using
+         *     the ordinary machine start endpoint. Older control planes return 404.
+         */
+        post: operations["portable_checkpoint_restore_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ci/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List smol ci installations.
+         * @description Returns the GitHub App installations whose `runs-on: smol` jobs run in the caller's account.
+         */
+        get: operations["ci_installation_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ci/installations/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a smol ci installation.
+         * @description Runs the installation's `runs-on: smol` jobs on machines in the caller's account, billed to it. The caller must be
+         *     an owner of the account and prove with a GitHub OAuth code (the smol ci App's client) that they may configure the
+         *     installation.
+         */
+        post: operations["ci_installation_link"];
+        /**
+         * Unlink a smol ci installation.
+         * @description Stops running the installation's jobs in the caller's account. Jobs already running finish.
+         */
+        delete: operations["ci_installation_unlink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ci/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a smol ci installation from a GitHub sign-in.
+         * @description Finds every installation of the smol ci App that the caller may configure, from a GitHub OAuth code (the App's
+         *     client), and leaves out those already linked to this account. When exactly one remains it is linked, as with
+         *     `POST /v1/ci/installations/{id}/link`; otherwise nothing is linked and the response lists them, empty when there are
+         *     none. The caller must be an owner of the account.
+         */
+        post: operations["ci_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -682,7 +1369,7 @@ export interface paths {
         get?: never;
         /**
          * Set a credential.
-         * @description Creates or replaces a stored credential that machines can use without seeing its value. Requires the `machine:create` scope.
+         * @description Creates or replaces a stored credential that machines can use without seeing its value. The new value is handed to every running machine that binds it; a machine whose node cannot take it live (an engine older than smolvm 1.34.0, or a node error) keeps its old value until its next start, is listed under `runningMachines.nextStart` with the reason, and gets a machine event saying so. A successful store is never turned into an error by a node. Requires the `machine:create` scope.
          */
         put: operations["credential_set"];
         post?: never;
@@ -691,6 +1378,94 @@ export interface paths {
          * @description Removes a stored credential so new machines no longer receive it. Requires the `machine:delete` scope.
          */
         delete: operations["credential_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/filesystems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List filesystems.
+         * @description Returns registered names and stored bytes including retained history. Requires volume:read.
+         */
+        get: operations["filesystem_list"];
+        put?: never;
+        /**
+         * Register a filesystem.
+         * @description Reserves the name in the selected account. The first mount initializes the filesystem. Requires volume:read and volume:create.
+         */
+        post: operations["filesystem_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/filesystems/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a filesystem and schedule data removal.
+         * @description Requires volume:read, volume:create and volume:delete. A writer blocks deletion unless force is true. Cleanup applies only to the removed filesystem instance.
+         */
+        delete: operations["filesystem_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Set the history window for a filesystem.
+         * @description Requires volume:read and volume:create. The window controls retention of superseded snapshot references. Zero preserves them indefinitely.
+         */
+        patch: operations["filesystem_update"];
+        trace?: never;
+    };
+    "/v1/filesystems/{name}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request filesystem access.
+         * @description Returns short-lived access for one registered filesystem. Do not store the response. Requires volume:read and, for writable mounts, volume:create.
+         */
+        post: operations["filesystem_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/filesystems/{name}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Coordinate a filesystem mount.
+         * @description Observe the published snapshot, request ownership, renew a lease, publish conditionally or release after draining writes. Only observation permits volume:read without volume:create.
+         */
+        post: operations["filesystem_session"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -705,7 +1480,7 @@ export interface paths {
         };
         /**
          * List deployment groups.
-         * @description Returns every group in the caller's tenant with replica and instance status. Requires a valid API key for the tenant; no specific scope.
+         * @description Returns every group in the caller's tenant with replica and instance status, to a limited credential too. Requires the `machine:read`, `group:write` or `app:write` scope; a key with none of them gets an empty list.
          */
         get: operations["group_list"];
         put?: never;
@@ -729,7 +1504,7 @@ export interface paths {
         };
         /**
          * Get a group.
-         * @description Returns one group's configuration and per-instance status. Requires a valid API key for the tenant; no specific scope.
+         * @description Returns one group's configuration and per-instance status, to a limited credential too. Requires a valid API key for the tenant; no specific scope.
          */
         get: operations["group_get"];
         put?: never;
@@ -752,8 +1527,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stream group logs.
-         * @description Streams log lines from the group's instances as text/event-stream. Requires a valid API key for the tenant; no specific scope.
+         * Get group logs.
+         * @description Returns, as `text/plain`, the last 200 lines of one running instance's system log, its kernel log where it has none, or `(no running instances)`. Requires the `machine:read`, `group:write` or `app:write` scope.
          */
         get: operations["group_logs"];
         put?: never;
@@ -839,7 +1614,7 @@ export interface paths {
         put?: never;
         /**
          * Create a machine.
-         * @description Creates (and by default boots) a machine from an OCI image or packed artifact. Requires the `machine:create` scope.
+         * @description Creates a machine from an OCI image or packed artifact. The machine is created stopped (`state: "stopped"`, `ready: false`) and stays stopped until something starts it: start it with `POST /v1/machines/{id}/start`, or send an exec, which starts a stopped machine itself. Polling `GET /v1/machines/{id}` does not start it. Pass `"start": true` to create it running instead: the create then starts it through the start endpoint's checks and answers `201` with the started machine. A start that is refused or fails answers with the start's own error (any the start endpoint gives), and when this request's start failed the machine it created is deleted, which the error says; only then is the same create safe to retry. Such a request lasts a full boot, so a client with a short HTTP timeout should set `name` and, on a `409` from a retry, find the machine with `GET /v1/machines?name=<name>` instead of creating it again. Requires the `machine:create` scope.
          */
         post: operations["machine_create"];
         delete?: never;
@@ -947,7 +1722,7 @@ export interface paths {
         put?: never;
         /**
          * Create a checkpoint.
-         * @description Captures the machine's full state as a portable checkpoint. Requires the `machine:create` scope.
+         * @description Captures the machine's full state as a portable checkpoint. Requires the `machine:create` scope, or on a sub-organization `machine:files`.
          */
         post: operations["portable_checkpoint_create"];
         delete?: never;
@@ -987,7 +1762,7 @@ export interface paths {
         put?: never;
         /**
          * Mint a connect token.
-         * @description Returns a short-lived token that opens only this machine's connect bridge, `/v1/machines/{id}/connect/{port}`, and the bridges of the machines branched from it. It is refused on every other endpoint, expires after `ttlSeconds` (3600 by default, never past the minting key's own expiry), and can be sent as the `access_token` query parameter on a WebSocket upgrade, so a client that cannot set headers, such as a DevTools client, can still connect. Requires the `machine:exec` scope.
+         * @description Returns a short-lived token that opens only this machine's connect bridge, `/v1/machines/{id}/connect/{port}`, and, by default, its descendants. Pass `port` to limit access to one published guest port, and `includeDescendants: false` to exclude branches. It is refused on every other endpoint, expires after `ttlSeconds` (3600 by default, never past the minting key's own expiry), and can be sent as the `access_token` query parameter on a WebSocket upgrade, so a client that cannot set headers, such as a DevTools client, can still connect. Expiry bounds when a bridge can be opened, not how long an open one lasts: a bridge opened before the token expires stays open (an SSH session is not cut at the token's lifetime), and revoking the minting key closes every bridge its tokens opened. Requires the `machine:exec` scope.
          */
         post: operations["machine_connect_token"];
         delete?: never;
@@ -1030,6 +1805,70 @@ export interface paths {
          * @description Forward an HTTP request (any method, body included, up to 10 MiB) or a WebSocket upgrade to a published guest port. Append a path after the port to reach a subpath: `/v1/machines/{id}/connect/{port}/{rest}`.
          */
         patch: operations["machine_connect_patch"];
+        trace?: never;
+    };
+    "/v1/machines/{id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a machine's credential bindings.
+         * @description Replaces the stored credentials the machine binds with exactly the given names; an empty list removes them all. Each binding gives the guest a placeholder in the credential's variable, and the node substitutes the value only on HTTPS requests to the credential's hosts. The node fixes a machine's bindings when it first boots it and cannot add or remove one afterwards, running, stopped or paused, so the bindings change only while the machine has no copy on a node: before its first start, or after it lost its node copy, with no paused execution or checkpoint to restore. Its next start boots with them, and every process in it sees the new placeholders. Any other machine is refused with 409 and keeps its bindings; create a new machine with the credentials it needs. Naming the bindings the machine already has changes nothing and succeeds in any state. Requires the `machine:create` scope.
+         */
+        put: operations["machine_set_credentials"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirm that a deleted machine's backing execution is gone.
+         * @description A regular machine GET can return 404 before asynchronous teardown finishes.
+         *     This read requires machine:read in the original account and asks the original
+         *     node about the exact backing VM; stopped or paused VMs return executionGone=false.
+         *     An unknown machine, unsupported node response or unreachable node is not proof
+         *     of deletion and must not authorize resuming a retained copy elsewhere.
+         */
+        get: operations["machine_deletion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a machine's environment.
+         * @description Sets every variable the machine's commands start with, replacing what it had; an empty object removes them all. Commands started from now on get the new environment, on a started machine too; the machine's own workload, which took its environment when it started, picks it up at its next start. Requires the `machine:create` scope.
+         */
+        put: operations["machine_env"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/machines/{id}/events": {
@@ -1112,6 +1951,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/machines/{id}/execs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List resumable execs.
+         * @description Lists the machine's resumable execs, running and not yet collected. Requires the `machine:exec` scope.
+         */
+        get: operations["machine_exec_resumable_list"];
+        put?: never;
+        /**
+         * Start a resumable exec.
+         * @description Starts a command that the machine's node owns rather than the connection that started it, so a dropped connection or a control restart does not end it. Choose `execId` before the first try: a start retried with the same id answers `200` with the session the first try made, never running the command twice (a different command under that id is `409`, and so is an id that already ran and was collected). With `waitSeconds` the answer carries the first output, so a short command needs this one request. Read the rest with `GET /v1/machines/{id}/execs/{execId}?after=<next>` until `done`. Wakes a stopped machine. A machine whose node runs an engine without resumable execs answers `501`; use `exec`. Requires the `machine:exec` scope.
+         */
+        post: operations["machine_exec_resumable_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/execs/{exec_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a resumable exec's output.
+         * @description Answers with the output after offset `after`, waiting up to `wait` seconds (at most 25) for some when there is none yet. `after` also tells the node it may drop every byte before it, so pass the `next` of the last answer received: each byte then arrives exactly once, and an answer lost on the way is read again unchanged. Stop at `done`, which carries `exitCode`. Any control serves any read. While its control restarts a read answers `503` with `Retry-After: 0`; read again. The node keeps 8 MiB of unread output; a reader away longer than two minutes while more than that was written is told the offsets it lost (`lost`). `404` once the exec was collected, or when its machine stopped. Requires the `machine:exec` scope.
+         */
+        get: operations["machine_exec_resumable_read"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a resumable exec.
+         * @description Kills the command if it is still running, and forgets the exec; its id is not reused. Clients call it once they have read `done`. Requires the `machine:exec` scope.
+         */
+        delete: operations["machine_exec_resumable_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/execs/{exec_id}/attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attach a terminal to a resumable exec.
+         * @description Upgrades to a WebSocket. Server to client: a first text frame `{"type":"hello","next","stdinApplied",...}`; binary output frames (one byte for the stream, 1 stdout or 2 stderr, the offset as a big-endian u64, then the bytes); text `{"type":"stdin","applied":N}` after each stdin frame; `{"type":"lost","from","to"}` for output no longer held; `{"type":"exit","exitCode","error"}` last. Client to server: binary stdin frames (the frame number as a big-endian u64, then at most the session's `maxStdinFrame` bytes), text `{"type":"ack","offset":N}` for output received, `{"type":"resize","cols","rows"}`, `{"type":"eof","seq":N}`, `{"type":"terminate"}`. A socket that drops only detaches: reattach with `?after=` the offset received and resend the stdin frames after `stdinApplied`. A restarting control closes it with code 1012. Requires the `machine:exec` scope.
+         */
+        get: operations["machine_exec_resumable_attach"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/execs/{exec_id}/resize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resize a resumable exec's terminal.
+         * @description Sets the terminal size of an exec started with `tty`. Requires the `machine:exec` scope.
+         */
+        post: operations["machine_exec_resumable_resize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/execs/{exec_id}/stdin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send stdin to a resumable exec.
+         * @description Writes one numbered stdin frame (at most the session's `maxStdinFrame` bytes: 512 KiB on current engines, 64 KiB on older ones) to an exec started `interactive`. Frame `seq` applies only after frame `seq - 1`; a frame already applied is acknowledged and not applied again, so resending after a lost answer is safe. Answers with the last frame applied (`stdinApplied`): when it is below `seq - 1`, resend from it. `eof` closes stdin. Requires the `machine:exec` scope.
+         */
+        post: operations["machine_exec_resumable_stdin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/machines/{id}/export": {
         parameters: {
             query?: never;
@@ -1123,7 +2070,7 @@ export interface paths {
         put?: never;
         /**
          * Export a machine.
-         * @description Packs the machine's filesystem and pushes it to the registry as a reusable artifact. Requires the `machine:create` scope.
+         * @description Packs the machine's filesystem and pushes it to the registry as a reusable artifact. Requires the `machine:create` scope, or on a sub-organization `machine:files`.
          */
         post: operations["machine_export"];
         delete?: never;
@@ -1141,12 +2088,12 @@ export interface paths {
         };
         /**
          * Download a file.
-         * @description Reads the file at the given path inside the machine. Requires the `machine:files` scope.
+         * @description Reads the file at the given path inside the machine; `/proc`, `/sys` and `/dev` are refused with 422. Requires the `machine:files` scope.
          */
         get: operations["machine_file_download"];
         /**
          * Upload a file.
-         * @description Writes the request body to the given path inside the machine. Requires the `machine:files` scope.
+         * @description Writes the request body to the given path inside the machine, creating its parent directories. Any path in the machine's own filesystem can be written, `/etc` included: an image machine's file lands in its container's writable layer and a bare machine's in its root, with default permissions (0644) and owned by the user the image's workload runs as (root unless the image sets `USER`; pass `uid=0&gid=0` for a root-owned file under a non-root image) unless `mode`, `uid` or `gid` say otherwise. `/proc`, `/sys` and `/dev` are refused with 422, as are files the node manages: `/etc/resolv.conf`, rewritten from the machine's network settings at every start, and `/etc/smolvm-host-trust`, a read-only mount. Requires the `machine:files` scope.
          */
         put: operations["machine_file_upload"];
         post?: never;
@@ -1196,6 +2143,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/machines/{id}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List jobs.
+         * @description A machine's jobs, newest first, as last recorded (up to 100). Get one job for its live state. Requires the `machine:read` scope.
+         */
+        get: operations["machine_job_list"];
+        put?: never;
+        /**
+         * Start a job.
+         * @description Starts a command detached and returns at once. Its stdout, stderr and exit code are kept in the machine, so the caller can disconnect, then wait on `GET /v1/machines/{id}/jobs/{job_id}?wait=30` and read output from an offset with `wait`, instead of polling. A running job keeps the machine from auto-stopping. Wakes a stopped machine. The image needs `sh`. Requires the `machine:exec` scope.
+         */
+        post: operations["machine_job_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a job.
+         * @description The job's live state: a running job's machine is asked whether it has finished. `lost` means it never finished, and `lostReason` says why.
+         *
+         *     Prefer `wait` to polling: with `wait=30` the request is held until the job stops running (answering at once when it does) or for 30 s, whichever is first, and answers the job as it then stands, so a caller waiting for a job needs one request per 30 s instead of one per second. Ask again while `state` is `running`. Waits are bounded per machine (4 at once), per node and per account; one past a bound answers 429 with `Retry-After`. A read without `wait` answers at once, as before. Requires the `machine:read` scope.
+         */
+        get: operations["machine_job_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a job.
+         * @description Sends SIGTERM to a running job. Its exit code, 143, is recorded once it has stopped. Requires the `machine:exec` scope.
+         */
+        post: operations["machine_job_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/jobs/{job_id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read job output.
+         * @description A slice of the job's stdout or stderr from `offset`. Ask again from `nextOffset` until `eof`. Wakes a stopped machine, where the output is kept.
+         *
+         *     Prefer `wait` to polling: with `wait=30` the request is held until the stream holds bytes past `offset` or the job has ended (answering at once when either is true) or for 30 s, whichever is first. At the wait it answers an empty slice (`nextOffset` = `offset`, `eof` false) with the stream's current `size`; ask again from the same offset. With `wait`, a job whose wrapper is gone without an exit code (`lost`) also ends the stream, so `eof` comes true once it has been read to its end. Waits are bounded per machine (4 at once, across a job's state and both its streams), per node and per account; one past a bound answers 429 with `Retry-After`. A read without `wait` answers at once, as before. Requires the `machine:exec` scope.
+         */
+        get: operations["machine_job_output"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/keepalive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a machine alive.
+         * @description Counts as activity for the idle timeout exactly like an exec, without running anything, and answers when the machine will idle out if nothing else happens (`null` when it never auto-stops). Only a `started` machine can be kept alive. Requires the `machine:create` scope.
+         */
+        post: operations["machine_keepalive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a machine's labels.
+         * @description Merges the given labels into the machine's: a string value sets or replaces that key, and `null` removes it (removing a key the machine does not carry does nothing). Keys left out keep their values. The resulting set follows the same rules as at create, so it holds at most 32 labels. Labels are control-plane metadata, so this works in any machine state and does not touch the running machine. Find machines by label with `GET /v1/machines?label=key=value`. Requires the `machine:create` scope.
+         */
+        patch: operations["machine_update_labels"];
+        trace?: never;
+    };
     "/v1/machines/{id}/lineage": {
         parameters: {
             query?: never;
@@ -1236,7 +2311,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/machines/{id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get machine metrics.
+         * @description Reads the machine's CPU time, memory, disk, egress and guest pressure from its node now; nothing is stored, so poll to draw a graph. CPU utilization over an interval is the change in `cpuMillis` divided by the elapsed milliseconds times `vcpus`. Readings are null unless the machine is started. Requires the `machine:read` scope.
+         */
+        get: operations["machine_metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a machine's network policy.
+         * @description Replaces the machine's egress policy with `blocked`, `open` or `allowCidrs`, the same body a create takes. A started machine swaps one allow list for another at once, without a restart; lifting its allow list, or adding one where it has none, needs the machine stopped. A stopped machine takes any change except turning networking off once it has run. A machine that has never started records the policy for its first start. Requires the `machine:create` scope.
+         */
+        put: operations["machine_set_network"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/machines/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect the exact checkpoint associated with a machine's current pause.
+         * @description A paused machine can still be uploading; wait for checkpoint status `available`.
+         *     `wakeOnRequest` identifies an idle pause that ingress may resume; a manual POST to this route holds that pause and returns this field as false on the next read.
+         *     This read does not reserve execution: recheck the association before resuming elsewhere.
+         */
+        get: operations["machine_saved_execution"];
+        put?: never;
+        /**
+         * Pause a machine.
+         * @description Checkpoints the machine's memory and disks, then stops it so it can resume where it left off. Requires the `machine:create` scope.
+         *     A manual pause stays paused on ingress, including when `idleAction` is `pause`; calling this on an idle-paused machine holds its existing checkpoint without changing its idle policy.
+         */
+        post: operations["machine_pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/port-links": {
         parameters: {
             query?: never;
             header?: never;
@@ -1246,14 +2388,58 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Pause a machine.
-         * @description Checkpoints the machine's memory and disks, then stops it so it can resume where it left off. Requires the `machine:create` scope.
+         * Get a machine's port links.
+         * @description Returns a URL for each of the machine's published ports that reaches that port with no login: `https://p<port>-<token>.<appsDomain>`. Use them where a client cannot send an API key, such as a sandbox framework that calls its tunnel URLs directly; anyone holding a link reaches the port, so treat it as a credential. The machine keeps one token, so asking again returns the same links, and a port published later is reached with the same token. With `ttlSeconds`, each request instead issues new links that stop working at `expiresAt`, optionally for one `port` only: the safer choice for a link opened in a browser or sent to someone. Requires the `machine:create` scope.
          */
-        post: operations["machine_pause"];
+        post: operations["machine_port_links"];
+        /**
+         * Revoke a machine's port links.
+         * @description Every outstanding port link stops working at once; asking for links again issues new ones. Succeeds when the machine has none. Requires the `machine:create` scope.
+         */
+        delete: operations["machine_port_links_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/ports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a machine's published ports.
+         * @description Replaces the set of guest ports the machine publishes, which clients reach through connect, tunnel and the ingress proxy. A started machine serves new ports at once and stops serving removed ones, without a restart; a stopped machine takes them at its next start. A port kept from before keeps its host port. Requires the `machine:create` scope.
+         */
+        put: operations["machine_set_ports"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a machine to a project.
+         * @description Moves the machine, with its checkpoints and agent, into a project or, with `project: null`, under the account. Requires the `project:write` scope, which no limited credential holds.
+         */
+        patch: operations["machine_set_project"];
         trace?: never;
     };
     "/v1/machines/{id}/resize": {
@@ -1266,8 +2452,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Resize a running machine.
-         * @description Changes a running machine's vCPUs, memory or disk in place, without a restart. Fields left out keep their current value. Memory and disk only grow; vCPUs can also shrink. The new size must fit the plan's per-machine limits and the machine's node. Requires the `machine:create` scope.
+         * Resize a machine.
+         * @description Changes a machine's vCPUs, memory or disk. Fields left out keep their current value. Memory and disk only grow, in every state; vCPUs can also shrink. The new size must fit the plan's per-machine limits, which create applies too. Requires the `machine:create` scope.
+         *
+         *     - `started`: applied in place, without a restart: memory, then vCPUs, then disk. The new size must also fit the machine's node.
+         *     - `stopped`: the size is recorded and the response shows it. A machine already placed on a node has its disk grown there now; its vCPUs and memory are applied as its next start brings it up, before it reports `started`. That start reserves the new size, so placement decides whether it fits.
+         *     - `paused`: the size is recorded, and the next resume applies vCPUs, memory and disk as soon as the machine is running again, before it reports `started`. The resume restores the size the machine was paused at first.
+         *
+         *     At start or resume, memory, vCPUs and disk are applied independently. When the node cannot apply one of them (for example a guest that cannot take more memory while running), that one is skipped and the others still apply; the machine still starts, its recorded size becomes what it runs at, and a machine event names each part that was not applied and why.
+         *
+         *     Any other state (`creating`, `pausing`, `stopping`, `error`, ...) is refused with 409.
          */
         post: operations["machine_resize"];
         delete?: never;
@@ -1290,6 +2484,30 @@ export interface paths {
          * @description Starts a paused machine from its checkpoint. Requires the `machine:create` scope.
          */
         post: operations["machine_resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll a machine back to a checkpoint.
+         * @description Replaces the machine's running state with one of its own checkpoints and
+         *     starts it again. Unlike a restore, the machine keeps its id, name, network
+         *     policy and credentials, so callers holding the id carry on as before. Work
+         *     done since the checkpoint is discarded. The machine must have no live
+         *     branches, since they share its running state.
+         */
+        post: operations["machine_rollback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1360,46 +2578,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/machines/{id}/snapshot": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Snapshot a machine.
-         * @description Starts a durability snapshot of the machine's filesystem. Requires the `machine:create` scope.
-         */
-        post: operations["machine_snapshot_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/machines/{id}/snapshots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List machine snapshots.
-         * @description Returns the machine's durability snapshots. Requires the `machine:read` scope.
-         */
-        get: operations["machine_snapshot_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/machines/{id}/start": {
         parameters: {
             query?: never;
@@ -1431,7 +2609,7 @@ export interface paths {
         put?: never;
         /**
          * Stop a machine.
-         * @description Stops a running machine; billing for compute stops, storage persists. Requires the `machine:create` scope.
+         * @description Stops a running machine; billing for compute stops, storage persists. A branch source stops while its branches keep running, unless it is frozen as a branch base, which stays running until its branches are deleted. Requires the `machine:create` scope.
          */
         post: operations["machine_stop"];
         delete?: never;
@@ -1469,7 +2647,7 @@ export interface paths {
         };
         /**
          * Get machine usage.
-         * @description Returns the machine's metered usage and cost so far this billing period. Requires the `machine:read` scope.
+         * @description Returns the machine's metered usage and cost so far this billing period. Requires the `machine:read` scope, and `usage:read` on a sub-organization.
          */
         get: operations["machine_usage"];
         put?: never;
@@ -1649,7 +2827,7 @@ export interface paths {
         };
         /**
          * List async operations.
-         * @description Returns recent asynchronous operations for the caller's tenant. Requires a valid API key for the tenant; no specific scope.
+         * @description Returns asynchronous operations across every tenant. Requires the `admin` scope.
          */
         get: operations["operation_list"];
         put?: never;
@@ -1669,7 +2847,7 @@ export interface paths {
         };
         /**
          * Get an async operation.
-         * @description Returns one asynchronous operation's status and result. Requires a valid API key for the tenant; no specific scope.
+         * @description Returns one asynchronous operation's status and result. Requires the `admin` scope.
          */
         get: operations["operation_get"];
         put?: never;
@@ -1763,7 +2941,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation.
-         * @description Joins the organization an invitation names; it must be addressed to the login's verified email. Requires a user login, not an API key.
+         * @description Joins the organization an invitation names; it must be addressed to one of the person's verified addresses. Requires a user login, not an API key.
          */
         post: operations["org_invitation_accept"];
         delete?: never;
@@ -1781,7 +2959,7 @@ export interface paths {
         };
         /**
          * List your invitations.
-         * @description Returns the invitations addressed to the logged-in person's verified email. Requires a user login, not an API key.
+         * @description Returns the invitations addressed to any of the logged-in person's verified addresses. Requires a user login, not an API key.
          */
         get: operations["org_invitations_mine"];
         put?: never;
@@ -1892,6 +3070,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/org/members/{id}/reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a member's reach.
+         * @description Limits a member or downstream person to projects and machines, or lifts it with `{"limited": false}`; every key they hold is bound by it on its next request. A role change to owner or admin lifts it; one to member or downstream keeps it. Requires a user login, not an API key, and the `members:write` scope (owner or admin).
+         */
+        put: operations["org_member_reach"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/org/members/{id}/role": {
         parameters: {
             query?: never;
@@ -1927,6 +3125,50 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/org/sub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List sub-organizations.
+         * @description Returns the sub-organizations of the organization the request acts in, oldest first, each with what it has spent this period. Requires the `billing:read` scope (owner or admin).
+         */
+        get: operations["org_sub_list"];
+        put?: never;
+        /**
+         * Create a sub-organization.
+         * @description Creates an organization owned and paid for by the organization the request acts in, with an empty roster; that organization's owners and admins reach it with the `Smol-Tenant` header, where their session and the keys they mint for themselves are refused a machine's exec and file routes and every route that reaches its contents. Requires a user login, not an API key, and the `members:write` scope (owner or admin) on an organization whose plan allows sub-organizations.
+         */
+        post: operations["org_sub_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/org/sub/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a sub-organization.
+         * @description Deletes a sub-organization of the organization the request acts in, under the same conditions as deleting an organization, except that what it spent this period was drawn from this organization's balance and stays in this organization's period spend; its keys, roster and invitations go with it. Requires a user login, not an API key, held by an owner of the parent.
+         */
+        delete: operations["org_sub_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1994,6 +3236,54 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List projects.
+         * @description Returns the projects in the caller's account, by name, each with its count of live machines. A limited credential sees only the projects it reaches. Requires the `machine:read` scope.
+         */
+        get: operations["project_list"];
+        put?: never;
+        /**
+         * Create a project.
+         * @description Creates a project in the caller's account. An account holds at most 500. Requires the `project:write` scope, which no limited credential holds.
+         */
+        post: operations["project_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a project.
+         * @description Deletes an empty project: its checkpoints and agents move under the account, and no credential reaches it any more. Refused while a live machine is in it. Requires the `project:write` scope. A project the caller does not reach is 404.
+         */
+        delete: operations["project_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a project.
+         * @description Requires the `project:write` scope. A project the caller does not reach is 404.
+         */
+        patch: operations["project_update"];
         trace?: never;
     };
     "/v1/status/machines": {
@@ -2064,6 +3354,50 @@ export interface paths {
         patch: operations["tenant_update"];
         trace?: never;
     };
+    "/v1/tenants/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a person's account.
+         * @description Closes a personal account on its owner's request, exactly as `DELETE /v1/account` does for them: the card is taken off, the account is marked deleted and what identified its owner is erased. Refused with nothing changed while it holds machines or other resources, a plan subscription, an organization it owns, or credit it paid for. Requires the `admin` scope.
+         */
+        post: operations["tenant_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenants/{id}/filesystems/browser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable filesystem browsing for one login.
+         * @description Requires admin scope. The subject must belong to this personal account. Replaces the previous login without granting volume access.
+         */
+        put: operations["tenant_filesystem_browser_enable"];
+        post?: never;
+        /**
+         * Disable filesystem browsing for a personal account.
+         * @description Requires admin scope. Existing mounts keep their permissions.
+         */
+        delete: operations["tenant_filesystem_browser_disable"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenants/{id}/reactivate": {
         parameters: {
             query?: never;
@@ -2078,6 +3412,27 @@ export interface paths {
          * @description Lifts a tenant's suspension. Requires the `admin` scope.
          */
         post: operations["tenant_reactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenants/{id}/signup-credit/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a held sign-up credit.
+         * @description Grants a tenant the sign-up credit it is holding, whatever holds it, and records
+         *     an event naming an operator's release. Requires the `admin` scope.
+         */
+        post: operations["tenant_signup_credit_release"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2157,170 +3512,12 @@ export interface paths {
         };
         /**
          * Query usage.
-         * @description Returns metered usage for the caller's tenant over the requested period. Requires the `usage:read` or `machine:read` scope.
+         * @description Returns metered usage for the caller's tenant over the requested period. Requires the `usage:read` or `machine:read` scope, and `usage:read` on a sub-organization.
          */
         get: operations["usage_query"];
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/account/filesystem-browser": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Check the signed-in person's filesystem browser permission.
-         * @description Requires an enabled personal login and filesystem read access. A key cannot substitute for the login.
-         */
-        get: operations["filesystem_browser_access"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/filesystems": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List filesystems.
-         * @description Returns registered names and stored bytes including retained history. Requires volume:read.
-         */
-        get: operations["filesystem_list"];
-        put?: never;
-        /**
-         * Register a filesystem.
-         * @description Reserves the name in the selected account. The first mount initializes the filesystem. Requires volume:read and volume:create.
-         */
-        post: operations["filesystem_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/filesystems/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete a filesystem and schedule data removal.
-         * @description Requires volume:read, volume:create and volume:delete. A writer blocks deletion unless force is true. Cleanup applies only to the removed filesystem instance.
-         */
-        delete: operations["filesystem_delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Set the history window for a filesystem.
-         * @description Requires volume:read and volume:create. The window controls retention of superseded snapshot references. Zero preserves them indefinitely.
-         */
-        patch: operations["filesystem_update"];
-        trace?: never;
-    };
-    "/v1/filesystems/{name}/access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Request filesystem access.
-         * @description Returns short-lived access for one registered filesystem. Do not store the response. Requires volume:read and, for writable mounts, volume:create.
-         */
-        post: operations["filesystem_access"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/filesystems/{name}/session": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Coordinate a filesystem mount.
-         * @description Observe the published snapshot, request ownership, renew a lease, publish conditionally or release after draining writes. Only observation permits volume:read without volume:create.
-         */
-        post: operations["filesystem_session"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/tenants/{id}/filesystems": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Switch filesystems on for a tenant.
-         * @description Lets an account that does not pay yet use filesystems, from its
-         *     next request. An account that pays needs no switch. Requires the `admin` scope.
-         */
-        put: operations["tenant_filesystem_volumes_enable"];
-        post?: never;
-        /**
-         * Remove a tenant's filesystems switch.
-         * @description Removes an operator's switch. An account that pays keeps its filesystems, and grants
-         *     already issued run to expiry. Requires the `admin` scope.
-         */
-        delete: operations["tenant_filesystem_volumes_disable"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/tenants/{id}/filesystems/browser": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Enable filesystem browsing for one login.
-         * @description Requires admin scope. The subject must belong to this personal account. Replaces the previous login without granting volume access.
-         */
-        put: operations["tenant_filesystem_browser_enable"];
-        post?: never;
-        /**
-         * Disable filesystem browsing for a personal account.
-         * @description Requires admin scope. Existing mounts keep their permissions.
-         */
-        delete: operations["tenant_filesystem_browser_disable"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2389,6 +3586,12 @@ export interface components {
         AccountInfo: {
             /** Format: int64 */
             budgetRemainingMicros?: number | null;
+            /**
+             * Format: int32
+             * @description Machines this account may have running at once, holds applied (an account
+             *     without a card runs 4 whatever its plan allows), across its organization tree.
+             */
+            effectiveMaxConcurrentMachines?: number;
             /** Format: int32 */
             effectiveMaxCpus: number;
             /**
@@ -2412,6 +3615,7 @@ export interface components {
             monthlyBudgetMicros?: number | null;
             /** @description The plan the account moves to when its paid period ends, or null if none is scheduled. */
             pendingPlanId?: string | null;
+            /** @description The cost of the period, its sub-organizations' spend included and discounted as one. */
             periodCost: components["schemas"]["CostBreakdown"];
             periodUsage: components["schemas"]["UsageResponse"];
             plan?: null | components["schemas"]["PlanInfo"];
@@ -2421,7 +3625,25 @@ export interface components {
              *     by metered usage. 0 for tenants that have never added credit.
              */
             prepaidCreditMicros?: number;
+            /**
+             * Format: int32
+             * @description Machines running now, counted as that limit counts them: starting, running or
+             *     pausing, across the tree; stopped and frozen machines do not count.
+             */
+            runningMachines?: number;
+            /**
+             * @description What the account must do before it can create a key or run a machine: `card` (save
+             *     a card) or `payment` (add credit; its card brought no sign-up credit, or that is
+             *     spent). Absent when nothing is needed.
+             */
+            startsAfter?: string | null;
             status: string;
+            /**
+             * Format: int64
+             * @description What its sub-organizations spent this period at full price, inside `periodCost`'s total;
+             *     `GET /v1/org/sub` lists it per child.
+             */
+            subOrganizationSpendMicros?: number;
             tenantId: string;
         };
         /** @description Start a new session `name` from the state right after `turn`. */
@@ -2430,15 +3652,62 @@ export interface components {
             /** Format: int64 */
             turn: number;
         };
+        /** @description Why a session is in its status and what may be done with it now, for an agent reading the API. */
+        AgentExplained: {
+            /** @description On a detached session: the machine it left as a plain machine. */
+            detachedMachineId?: string | null;
+            machine?: null | components["schemas"]["AgentMachineInfo"];
+            /** @description One sentence on the cause and the way forward. */
+            message?: string | null;
+            /** @description The calls the session takes now. */
+            next?: components["schemas"]["AgentNextAction"][];
+            /**
+             * @description A closed code for the cause. Ready: `machine_paused`, `machine_stopped`, `machine_error`,
+             *     `machine_host_down`, `machine_lost`, `machine_deleted`, `machine_rolled_back`, `retiring`. Failed: `turn_unconfirmed_exit`, `machine_error`,
+             *     `machine_lost`, `machine_deleted`, `machine_stopped_during_turn`, `machine_paused_during_turn`,
+             *     `machine_unsettled`, `setup_interrupted`, and from automatic recovery `recovered`, `recovery_exhausted`,
+             *     `no_checkpoint`, `machine_credentials_changed`, `recovery_lost_name`, `recovery_failed`.
+             *     `forking`: `recovering`. `interrupted`: `turn_interrupted`. `retired`: `version_retired`,
+             *     `retired_instead_of_recovered`. `detached`: `detached`. Absent when the status says it
+             *     all.
+             */
+            reason?: string | null;
+            /** @description On a row an automatic recovery kept: the name the recovered session took. */
+            recoveredAs?: string | null;
+            /**
+             * @description `true` while automatic recovery is queued or running: read the session again rather than
+             *     act. Absent otherwise.
+             */
+            recoveryPending?: boolean;
+            /** @description When a `retiring` session's machine is deleted, at its first idle moment from then on. */
+            retiresAfter?: string | null;
+        };
         /** @description Start a new session `name` from the state right after `turn`. */
         AgentForkRequest: {
             name: string;
             /** Format: int64 */
             turn: number;
         };
+        AgentIdlePause: {
+            /**
+             * @description `platform`: each machine the platform makes pauses after `seconds` without activity and
+             *     the next turn resumes it. `off`: no idle timer; the customer pauses. A change reaches
+             *     machines made afterwards.
+             */
+            mode: components["schemas"]["AgentIdlePauseMode"];
+            /**
+             * Format: int64
+             * @description 60 to 86400.
+             */
+            seconds: number;
+        };
+        /** @enum {string} */
+        AgentIdlePauseMode: "platform" | "off";
         /** @description A managed agent session. */
-        AgentInfo: {
+        AgentInfo: components["schemas"]["AgentExplained"] & {
             createdAt: string;
+            /** @description Whether the session's machine has a desktop. */
+            desktop?: boolean;
             error?: string | null;
             harness: string;
             /** @description The machine the session currently runs on (it changes on rewind). */
@@ -2450,28 +3719,136 @@ export interface components {
              * @description The turn in progress, if any.
              */
             runningTurn?: number | null;
+            /** @description That series' name, as `POST /v1/agents` and the series routes take it. */
+            series?: string | null;
+            /** @description The agent series the session started from, and its version. */
+            seriesId?: string | null;
             /**
              * @description `starting` during setup, `turning` during a turn, `cancelling`,
-             *     `rewinding`, `forking`, `pausing`, `resuming`, `ready`, `deleting`, or
-             *     `failed`; stale work may read as `interrupted`.
+             *     `rewinding`, `forking`, `pausing`, `resuming`, `ready`, `deleting`,
+             *     `failed`, `retired` once its series version is long replaced, or
+             *     `detached` once its machine is a plain machine; stale work may read as
+             *     `interrupted`.
              */
             status: string;
             turns: components["schemas"]["AgentTurnInfo"][];
+            /** Format: int64 */
+            version?: number | null;
         };
         AgentListPage: {
             items: components["schemas"]["AgentSummary"][];
             nextCursor?: string | null;
+        };
+        /** @description A session's machine with its usage and cost so far this billing period. */
+        AgentMachineDetail: components["schemas"]["AgentMachineInfo"] & {
+            /**
+             * Format: double
+             * @description The sum of the session's turn costs reported by its harness, in US dollars.
+             */
+            turnCostUsd?: number | null;
+            usage?: null | components["schemas"]["MachineUsageResponse"];
+        };
+        /** @description A session's machine, as anyone driving the session sees it without a machine scope. */
+        AgentMachineInfo: {
+            /** Format: int32 */
+            cpus?: number | null;
+            id: string;
+            /**
+             * Format: int64
+             * @description The idle seconds before it pauses, as it was made; a series' idle switch reaches machines
+             *     made after a change.
+             */
+            idleSeconds?: number | null;
+            lastActivityAt?: string | null;
+            /** Format: int32 */
+            memoryMb?: number | null;
+            /** @description For a paused machine: `idle` when its idle timer paused it, `api` when a call did. */
+            pausedBy?: string | null;
+            /** @description The machine's own state (`started`, `paused`, `stopped`, ...), or `deleted`. */
+            state: string;
+        };
+        /** @description One call a session takes in its present state. */
+        AgentNextAction: {
+            /** @description `turn`, `cancel`, `pause`, `resume`, `rewind`, `branch`, `recover`, `detach` or `delete`. */
+            action: string;
+            method: string;
+            path: string;
+            /**
+             * Format: int64
+             * @description For `recover`: the newest turn with a checkpoint, the one a branch would restore.
+             */
+            turn?: number | null;
+        };
+        /** @enum {string} */
+        AgentRecovery: "auto" | "manual";
+        AgentRetiring: {
+            /** Format: int64 */
+            count: number;
+            /** @description The earliest moment one of them retires. */
+            retiresAfter?: string | null;
         };
         /** @description Return a session to the state right after `turn`. */
         AgentRewindRequest: {
             /** Format: int64 */
             turn: number;
         };
+        AgentRollout: {
+            /**
+             * Format: int64
+             * @description 0 to 90; 0 retires at the first idle moment after the version stops being current.
+             */
+            graceDays: number;
+            /**
+             * @description `gradual`: a session on a version that stopped being current is retired at its first
+             *     idle moment `graceDays` later. `manual`: such sessions are never retired.
+             */
+            mode: components["schemas"]["AgentRolloutMode"];
+        };
+        /** @enum {string} */
+        AgentRolloutMode: "gradual" | "manual";
+        /** @description An agent series. */
+        AgentSeriesInfo: components["schemas"]["AgentSeriesSwitches"] & {
+            createdAt: string;
+            credentials: string[];
+            /**
+             * Format: int64
+             * @description The version new sessions start from; none until a build is promoted.
+             */
+            currentVersion?: number | null;
+            /**
+             * Format: int64
+             * @description Sessions in `failed`; on a single series read only.
+             */
+            failedSessions?: number | null;
+            /** @description The id a series key's scope names. */
+            id: string;
+            image?: string | null;
+            name: string;
+            /** @description The project its machines land in. */
+            project: components["schemas"]["ProjectRef"];
+            retiring?: null | components["schemas"]["AgentRetiring"];
+            /** @description Live sessions per version, keyed by version number; on a single series read only. */
+            sessionsByVersion?: {
+                [key: string]: number;
+            } | null;
+        };
+        /** @description How the platform manages a series' sessions. */
+        AgentSeriesSwitches: {
+            idlePause: components["schemas"]["AgentIdlePause"];
+            /**
+             * @description `auto`: a session that fails with its machine running, in error or lost with its host is
+             *     branched from its newest checkpointed turn under the same name, at most 3 times in 24 hours;
+             *     the failed row is kept as `<name>-failed-<id>` and its machine is deleted, with anything
+             *     written since that turn. `manual`: it stays failed, with its machine, until a `recover`.
+             */
+            recovery: components["schemas"]["AgentRecovery"];
+            rollout: components["schemas"]["AgentRollout"];
+        };
         /**
          * @description A session entry for the paginated list. Turn history is fetched from the
          *     session detail rather than repeated for every session in the account.
          */
-        AgentSummary: {
+        AgentSummary: components["schemas"]["AgentExplained"] & {
             createdAt: string;
             error?: string | null;
             harness: string;
@@ -2480,7 +3857,12 @@ export interface components {
             name: string;
             /** Format: int64 */
             runningTurn?: number | null;
+            /** @description That series' name, as `POST /v1/agents` and the series routes take it. */
+            series?: string | null;
+            seriesId?: string | null;
             status: string;
+            /** Format: int64 */
+            version?: number | null;
         };
         /** @description A turn that was accepted and is running. */
         AgentTurnAccepted: {
@@ -2507,6 +3889,108 @@ export interface components {
             /** @description `preparing`, `running`, `cancelling`, `cancelled`, `done`, `failed`, or `interrupted`. */
             status: string;
         };
+        /**
+         * @description A version of a series: `building`, then `ready` or `failed`; `pruned` once retention drops its
+         *     checkpoint.
+         */
+        AgentVersionInfo: {
+            createdAt: string;
+            current: boolean;
+            error?: string | null;
+            /**
+             * @description Machines restored from this version's checkpoint: while any lives, retention keeps the
+             *     version and its checkpoint.
+             */
+            heldBy?: string[];
+            kind: components["schemas"]["AgentVersionKind"];
+            /**
+             * @description While a captured version builds: the checkpoint taken of the source machine, deleted once
+             *     the build ends.
+             */
+            sourceCheckpoint?: string | null;
+            spec: components["schemas"]["AgentVersionSpec"];
+            status: string;
+            /**
+             * @description When it last stopped being current: under a `gradual` rollout its sessions are retired once
+             *     the series' `graceDays` pass, each at its first idle moment, and any still running thirty
+             *     days on between turns; under `manual` they are never retired.
+             */
+            supersededAt?: string | null;
+            updatedAt: string;
+            /** Format: int64 */
+            version: number;
+        };
+        /**
+         * @description How a version was made: built from its spec, or captured from a machine (`spec.fromMachine`).
+         * @enum {string}
+         */
+        AgentVersionKind: "spec" | "captured";
+        AgentVersionListPage: {
+            items: components["schemas"]["AgentVersionInfo"][];
+            /**
+             * Format: int64
+             * @description Pass as `after` for the next, older page; absent on the last.
+             */
+            nextCursor?: number | null;
+        };
+        /**
+         * @description What a series version builds: the agent and its environment, preloaded into a checkpoint.
+         *     Credentials and image come from the series.
+         */
+        AgentVersionSpec: {
+            /** @description Hosts sessions may reach beyond the model provider and package registry. */
+            allowHosts?: string[];
+            arch?: string | null;
+            /** @description Hosts the build may reach beside the allowed hosts, such as package mirrors. */
+            buildHosts?: string[];
+            /**
+             * Format: int32
+             * @description Longest the build may run (default 900, at most 3600).
+             */
+            buildTimeoutSeconds?: number | null;
+            /** @description Checkpoint sessions after every turn (default true). */
+            checkpoints?: boolean | null;
+            /** Format: int32 */
+            cpus?: number | null;
+            desktop?: boolean;
+            /**
+             * @description A machine in the series' project to capture instead of building: the version starts from
+             *     its disk, network and size, binding the series' credentials, which the machine must bind.
+             */
+            fromMachine?: string | null;
+            /** @description `claude-code` (default), `codex`, `opencode`, or `command`. */
+            harness?: string | null;
+            /** @description Written to `/workspace/CLAUDE.md` (Claude Code) or `/workspace/AGENTS.md`; at most 64 KiB. */
+            instructions?: string | null;
+            /** Format: int32 */
+            memoryMb?: number | null;
+            /** @description Model: optional for `codex`, required as `provider/model` for `opencode`; no other takes one. */
+            model?: string | null;
+            openNetwork?: boolean;
+            /** @description Program for the `command` harness; the prompt is appended. */
+            program?: string[];
+            /** @description A shell script run once in `/workspace` at build time; at most 64 KiB. */
+            setup?: string | null;
+        };
+        /**
+         * @description A short-lived API key that reads one agent session, its turns and their
+         *     events, and nothing else. `token` is shown only in this response. It is for
+         *     a browser the account does not control: whoever holds it reads every prompt
+         *     and every event of that session until it expires.
+         */
+        AgentViewToken: {
+            /** @description The session the token was minted for. */
+            agent: string;
+            /** @description Whether it also opens a terminal in the session's machine. */
+            control?: boolean;
+            /** @description Whether it also shows the session's desktop. */
+            desktop?: boolean;
+            /** @description RFC 3339 time after which the token is refused. */
+            expiresAt: string;
+            /** @description API key id, for revoking this token via `DELETE /v1/apikeys/{id}`. */
+            id: string;
+            token: string;
+        };
         ApiKeyCreated: {
             id: string;
             key: string;
@@ -2519,6 +4003,8 @@ export interface components {
             expiresAt?: string | null;
             id: string;
             lastUsedAt?: string | null;
+            /** @description The key's own reach; a limited holder's bounds it as well. */
+            reach?: components["schemas"]["ReachSpec"];
             scopes: string[];
         };
         /**
@@ -2555,6 +4041,28 @@ export interface components {
             available: components["schemas"]["PlanInfo"][];
             current?: null | components["schemas"]["PlanInfo"];
         };
+        /** @description One running branchable machine and what its node can still hold. */
+        BranchSourceCapacity: {
+            /**
+             * Format: int64
+             * @description Boot overhead (MiB) the node charges per child.
+             */
+            childOverheadMib?: number | null;
+            id: string;
+            /**
+             * Format: int64
+             * @description The machine's configured memory (MiB). A first branch copies up to this
+             *     much (its private pages); later children share it until they write.
+             */
+            memoryMb: number;
+            name?: string | null;
+            /**
+             * Format: int64
+             * @description Free host memory (MiB) on the machine's node after the node's branch
+             *     reserve, from its last heartbeat. Absent when the node does not report it.
+             */
+            nodeHeadroomMib?: number | null;
+        };
         /**
          * @description A cache disk: a disk image many machines start from, each through its own
          *     copy-on-write layer, published in immutable versions.
@@ -2589,11 +4097,16 @@ export interface components {
         /**
          * @description Opt-in saved-card auto-recharge settings (`GET`/`POST /v1/billing/auto-recharge`).
          *     The card on file: what the account's plan fee and auto top-ups are charged
-         *     to, as Stripe describes it. Never the number itself.
+         *     to, as Stripe describes it (a card, or a Stripe Link wallet). Never the number itself.
          */
         CardOnFile: {
             /** @description Card network, e.g. `visa`, `mastercard`, `amex`. */
             brand: string;
+            /**
+             * @description The Link account's email when `brand` is `link`: Link pays from the
+             *     customer's Link wallet, so there are no card digits or expiry to show.
+             */
+            email?: string | null;
             /** Format: int32 */
             expMonth: number;
             /** Format: int32 */
@@ -2611,10 +4124,110 @@ export interface components {
             planId: string;
         };
         /**
+         * @description Reader requirements checked before interrupting a local source. This check
+         *     reserves no capacity and does not replace restore-time validation.
+         */
+        CheckCheckpointFormatRequest: {
+            architecture: string;
+            deviceProfile: string;
+            engineVersion: string;
+            /** Format: int32 */
+            formatVersion: number;
+        };
+        /**
+         * @description At least one ready worker explicitly reports support for the requested
+         *     format. CPU/device compatibility and capacity remain restore-time checks.
+         */
+        CheckpointFormatSupport: {
+            supported: boolean;
+        };
+        /**
          * @description User-visible state of a live-RAM checkpoint.
          * @enum {string}
          */
         CheckpointState: "mutable" | "freezing" | "frozen";
+        /**
+         * @description Where to send a checkpoint file's bytes. Each URL takes one consecutive
+         *     `partSizeBytes` slice of the file, the last one the remainder, with a plain
+         *     HTTP `PUT` and no authorization header. Then call
+         *     `POST /v1/checkpoints/{id}/complete`.
+         */
+        CheckpointUpload: {
+            /** @description The checkpoint, `uploading` until completed. */
+            checkpoint: components["schemas"]["PortableCheckpointInfo"];
+            /** @description When the upload URLs stop working (RFC 3339). */
+            expiresAt: string;
+            /** Format: int64 */
+            partSizeBytes: number;
+            uploadUrls: string[];
+        };
+        /** @description A GitHub App installation whose `runs-on: smol` jobs run in this account. */
+        CiInstallation: {
+            /** @description The GitHub user or organization the App is installed on. */
+            account: string;
+            /**
+             * @description What stops its jobs from starting in this account right now: `card`
+             *     when the account needs a card on file before it may run machines,
+             *     `account` when the account is not active. Absent when nothing does.
+             */
+            blocked?: string | null;
+            installationId: string;
+            /**
+             * @description When a job of its repositories last finished here, RFC 3339. Absent
+             *     while none has run, which is how a linked installation looks until a
+             *     workflow says `runs-on: smol`.
+             */
+            lastJobAt?: string | null;
+            /** @description The GitHub user who linked it to this account. */
+            linkedBy?: string | null;
+            /**
+             * Format: int64
+             * @description Seconds the oldest of them has waited.
+             */
+            oldestWaitSeconds?: number | null;
+            /** @description Repositories the installation grants, as `owner/name`. */
+            repositories: string[];
+            suspended: boolean;
+            /**
+             * Format: int32
+             * @description Jobs waiting for a runner now.
+             */
+            waiting?: number;
+        };
+        /** @description The installations whose jobs run in this account. */
+        CiInstallationList: {
+            installations: components["schemas"]["CiInstallation"][];
+        };
+        /** @description A GitHub App installation of smol ci the person may link to this account. */
+        CiLinkChoice: {
+            /** @description The GitHub user or organization the App is installed on. */
+            account: string;
+            installationId: string;
+            /** @description Repositories the installation grants, as `owner/name`. */
+            repositories: string[];
+        };
+        /**
+         * @description Link a GitHub App installation of smol ci to the caller's account: its `runs-on: smol` jobs then run on machines in
+         *     this account and bill to it.
+         */
+        CiLinkRequest: {
+            /**
+             * @description The GitHub OAuth code from signing in with the smol ci App: proves the person linking may configure the
+             *     installation.
+             */
+            code: string;
+            /** @description The PKCE verifier, when the authorization used one. */
+            codeVerifier?: string | null;
+        };
+        /**
+         * @description What linking from a GitHub sign-in did: linked the one installation the person may link that is not linked here
+         *     yet, or linked nothing and lists those (none, or several to choose from).
+         */
+        CiLinkResult: {
+            linked: components["schemas"]["CiInstallation"];
+        } | {
+            choices: components["schemas"]["CiLinkChoice"][];
+        };
         ClusterHealth: {
             /**
              * Format: int32
@@ -2641,8 +4254,8 @@ export interface components {
         CommandSpec: string[] | string;
         /**
          * @description A connect token: a short-lived credential that opens only
-         *     `/v1/machines/{id}/connect/{port}` on this machine and on the machines
-         *     branched from it, nothing else in the API. Send it as a Bearer token, or as
+         *     `/v1/machines/{id}/connect/{port}` on its selected machine and ports,
+         *     optionally including descendants. Send it as a Bearer token, or as
          *     the `access_token` query parameter on a WebSocket upgrade, so a client that
          *     cannot set headers (a DevTools client, a browser `WebSocket`) can still
          *     connect.
@@ -2650,7 +4263,9 @@ export interface components {
         ConnectToken: {
             /** @description RFC 3339 time after which the token is refused. */
             expiresAt: string;
-            /** @description The machine the token opens, with every machine branched from it. */
+            /** @description API key id, for revoking this token via `DELETE /v1/apikeys/{id}`. */
+            id: string;
+            /** @description The machine the token was minted for. */
             machineId: string;
             token: string;
         };
@@ -2668,10 +4283,7 @@ export interface components {
             amountDueMicros?: number;
             /**
              * Format: int64
-             * @description Per-machine "slot" fee: alive machine-hours × the plan's base rate. Prices
-             *     the held VM slot (isolation, scheduling, readiness) independent of consumed
-             *     compute — it is NOT allocated vCPU/RAM. `serde(default)` so older
-             *     clients/payloads omitting it still deserialize.
+             * @description Running fee, or the shortfall after CPU and memory under minimum pricing.
              */
             baseMicros?: number;
             /** Format: int64 */
@@ -2697,6 +4309,11 @@ export interface components {
             execMicros: number;
             /**
              * Format: int64
+             * @description Storage above the included allowance. Includes disks and volumes under shared pricing.
+             */
+            filesystemMicros?: number;
+            /**
+             * Format: int64
              * @description The plan's recurring free-credit allotment for the period.
              */
             freeCreditMicros?: number;
@@ -2714,10 +4331,20 @@ export interface components {
             totalMicros: number;
             /**
              * Format: int64
-             * @description Graduated volume discount applied to the subtotal (period-level only;
-             *     always 0 on per-machine breakdowns).
+             * @description Always 0: the volume discount was removed. Kept so existing clients parse.
              */
             volumeDiscountMicros?: number;
+            /**
+             * Format: int64
+             * @description Always 0: filesystem downloads are free. Kept so existing clients parse.
+             */
+            volumeEgressMicros?: number;
+            /**
+             * Format: int64
+             * @description What the account kept in the volume store: GB-hours of bytes as stored,
+             *     with what its volumes share counted once, at the plan's volume rate.
+             */
+            volumeMicros?: number;
         };
         /**
          * @description Start a managed agent session: a harness (Claude Code, Codex, OpenCode, or
@@ -2753,6 +4380,15 @@ export interface components {
              *     `ANTHROPIC_API_KEY`) and its hosts must include the provider's.
              */
             credential?: string | null;
+            /**
+             * @description Give the session's machine a desktop: a 1280x800 screen that programs
+             *     the agent starts appear on, shown and worked through
+             *     `GET /v1/agents/{name}/desktop`. Setup installs Xvfb, x11vnc, openbox
+             *     and socat with the image's package manager (apt or apk) unless the
+             *     image already has them, so a `command` session must be able to reach
+             *     its distribution's package mirror or bring them itself.
+             */
+            desktop?: boolean;
             /** @description `claude-code` (default), `codex`, `opencode`, or `command`. */
             harness?: string | null;
             /** @description Image for the `command` harness. */
@@ -2770,6 +4406,57 @@ export interface components {
             openNetwork?: boolean;
             /** @description Program for the `command` harness; the prompt is appended. */
             program?: string[];
+            /**
+             * @description The project the agent and its machines land in, by id or name. Left out, a credential
+             *     limited to one project lands there, one limited to several must name one, and any other
+             *     lands under the account.
+             */
+            project?: string | null;
+            /**
+             * @description An agent series, by name, to start the session from. Its current version sets every
+             *     other field, so only `name` and `version` may be given beside it.
+             */
+            series?: string | null;
+            /**
+             * Format: int64
+             * @description The series version to start from instead of the current one; needs `agent:write`.
+             */
+            version?: number | null;
+        };
+        /** @description Define an agent series: one agent, named once in its account and living in one project. */
+        CreateAgentSeriesRequest: {
+            /**
+             * @description Stored credentials every session of the series binds; the one the harness reads is the
+             *     model key. Only an unlimited credential may name them.
+             */
+            credentials?: string[];
+            /** @description The image a `command` harness runs; only an unlimited credential may name it. */
+            image?: string | null;
+            /** @description Series name, unique within the account. */
+            name: string;
+            /** @description The project, by id or name, its machines land in; it never changes. */
+            project: string;
+        };
+        /** @description Body for `POST /v1/agents/{name}/view-token`. Empty is fine. */
+        CreateAgentViewTokenRequest: {
+            /**
+             * @description Also let the holder open a terminal in the session's machine: a shell
+             *     beside the agent, with everything that machine holds. Minting it needs
+             *     `machine:exec` as well.
+             */
+            control?: boolean;
+            /**
+             * @description Also let the holder watch the session's desktop, for a session created
+             *     with one: the screen, and nothing typed or clicked into it. A token
+             *     minted with `control` watches it too, and works it.
+             */
+            desktop?: boolean;
+            /**
+             * Format: int64
+             * @description How long the token lasts, in seconds: 60 to 86400, 3600 when left out.
+             *     It never outlives the API key that mints it.
+             */
+            ttlSeconds?: number | null;
         };
         CreateApiKeyRequest: {
             description?: string | null;
@@ -2778,10 +4465,26 @@ export interface components {
             /**
              * @description The account id of the organization member this key acts for. Required when
              *     acting in an organization, and the person the key is narrowed to and
-             *     revoked with. A personal account's key is for its owner, so leave it out.
+             *     revoked with. On the caller's own account, converted to an organization or
+             *     not, it may be left out and the key is then the caller's. On a sub-organization it may
+             *     also name an owner or admin of its parent, or the sub-organization's own id, which names
+             *     the key its own people use.
              */
             personId?: string | null;
-            scopes?: string[];
+            reach?: null | components["schemas"]["ReachSpec"];
+            /**
+             * @description The scopes the key holds. A key may carry `machine:read`, `machine:create`,
+             *     `machine:exec`, `machine:delete`, `machine:files`, `volume:read`, `volume:create`,
+             *     `volume:delete`, `usage:read`, `group:write`, `agent:write`, `agent:run` and, unlimited,
+             *     `project:write`; an operator may also grant `admin` or `*` to an unlimited key. A series key
+             *     holds `agent:write:<series id>` or `agent:run:<series id>` alone, and reaches only that
+             *     series' project. Left out, a non-operator's key inherits those
+             *     of them the caller holds, a limited key all but `project:write`. An empty list is refused
+             *     with 422 rather than read as "inherit everything": a caller who sends `[]` means a key that
+             *     can do nothing, and must not get one that can do everything. A mint that would grant no
+             *     scope is refused with 422 too, since such a key is refused wherever a scope is checked.
+             */
+            scopes?: string[] | null;
             /**
              * @description Tenant to scope this key to (admin only). Keys created with a tenant_id
              *     can only access resources belonging to that tenant.
@@ -2806,8 +4509,43 @@ export interface components {
              */
             sizeGb?: number | null;
         };
+        /**
+         * @description Start uploading a `.checkpoint` file captured outside the cloud, such as
+         *     on a laptop with `smolvm machine checkpoint`.
+         */
+        CreateCheckpointUploadRequest: {
+            /**
+             * @description OCI image the checkpointed machine was created from, when the client
+             *     knows it. A checkpoint records only its machine, so without this the
+             *     restored machine's source is unknown.
+             */
+            image?: string | null;
+            /**
+             * @description The project the checkpoint lands in, by id or name. Left out, a credential limited to one
+             *     project lands there, one limited to several must name one, and any other lands under the
+             *     account.
+             */
+            project?: string | null;
+            /**
+             * Format: int64
+             * @description Exact size of the file in bytes.
+             */
+            sizeBytes: number;
+        };
         /** @description Body for `POST /v1/machines/{id}/connect-token`. Empty is fine. */
         CreateConnectTokenRequest: {
+            /**
+             * @description Whether branches of the target machine are reachable. Omitted keeps the
+             *     existing behavior; pass false to confine access to this machine. A
+             *     limited credential's token reaches this machine alone, and true is refused.
+             */
+            includeDescendants?: boolean | null;
+            /**
+             * Format: int32
+             * @description Restrict the credential to one published guest port. Omitted means all
+             *     published ports for compatibility with existing clients.
+             */
+            port?: number | null;
             /**
              * Format: int64
              * @description How long the token lasts, in seconds: 60 to 86400, 3600 when left out.
@@ -2823,9 +4561,21 @@ export interface components {
              *     Defaults to 30.
              */
             retentionDays?: number | null;
+            /** @description Several writers commit to it, each from its own branch. Chosen at creation. */
+            shared?: boolean;
         };
         CreateMachineRequest: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Stop the machine after this many idle seconds; a stopped machine with a
+             *     published port wakes on its next request. `0` means never auto-stop. Left
+             *     out, the platform default applies: a machine with a published port stops
+             *     when idle unless the plan includes always-on machines; one without a
+             *     published port keeps running. `0` together with `ports` is refused (422)
+             *     on a plan without always-on machines when an idle default is in force.
+             *     Exec, file and ingress traffic count as activity, and
+             *     `POST /v1/machines/{id}/keepalive` resets the idle clock without running anything.
+             */
             autoStopSeconds?: number | null;
             /**
              * @description Create this machine as a branch source: it boots with cloneable live RAM
@@ -2838,9 +4588,10 @@ export interface components {
              * @description Optional workload command (argv) that overrides the source image's or
              *     `.smolmachine` artifact's own entrypoint+cmd when the machine starts, so a
              *     deploy of an off-the-shelf image can say what to run/serve. Empty (default)
-             *     = use the source's own entrypoint, preserving prior behavior.
+             *     = use the source's own entrypoint, preserving prior behavior. One string
+             *     runs with `sh -lc`, as an exec's `command` does.
              */
-            command?: string[];
+            command?: components["schemas"]["CommandSpec"];
             /**
              * @description Names of stored credentials this machine binds. Each gives the guest a
              *     placeholder in the credential's variable; the node substitutes the value
@@ -2852,6 +4603,7 @@ export interface components {
                 [key: string]: string;
             };
             ephemeral?: boolean;
+            idleAction?: null | components["schemas"]["IdleAction"];
             /**
              * @description Free-form key/value labels for finding the machine again later
              *     (`GET /v1/machines?label=key=value`). At most 32; keys are 1-63 chars of
@@ -2864,10 +4616,14 @@ export interface components {
             name?: string | null;
             /**
              * @description Expose nested virtualization (VMX/SVM) to the guest so it can run its own
-             *     hypervisor. Refused with 422 `nested_virt_unavailable` unless this platform
-             *     enables it, so a request for it is never silently dropped. Default false.
+             *     hypervisor. Included with the Startup and Enterprise plans; `true` is
+             *     refused with 422 `nested_virt_unavailable` when the account's plan or the
+             *     platform does not offer it, so a request for it is never silently dropped.
+             *     Left out, it follows the platform default: on for plans that include it
+             *     where the control plane runs `--nested-virt-by-default`, otherwise off.
+             *     `false` always turns it off.
              */
-            nestedVirt?: boolean;
+            nestedVirt?: boolean | null;
             network?: components["schemas"]["MachineNetwork"];
             /**
              * @description Ports to publish (web groups), at most 16. Guest ports only; hostPort is
@@ -2875,20 +4631,45 @@ export interface components {
              */
             ports?: components["schemas"]["MachinePort"][];
             /**
+             * @description The project it lands in, by id or name. Left out, a credential limited to one project lands
+             *     there, one limited to several must name one, and any other lands under the account.
+             */
+            project?: string | null;
+            /**
              * @description Opt in to UNAUTHENTICATED public ingress: when true (and the machine has a
              *     published port), its `*.apps`/`/proxy` URL is reachable by anyone. Default
              *     false — a published port is reachable only via the authenticated path.
              */
             public?: boolean;
             /**
-             * @description S3-compatible buckets mounted inside the guest. Unlike `mounts` these
-             *     place no constraint on which node runs the machine.
+             * @description Filesystems and S3-compatible buckets mounted inside the machine. Unlike
+             *     `mounts` these place no constraint on which node runs it.
              */
             remoteMounts?: components["schemas"]["RemoteMountSpec"][];
             resources?: components["schemas"]["MachineResources"];
             source: components["schemas"]["MachineSource"];
+            /**
+             * @description Start the machine as part of the create, through the same checks as
+             *     `POST /v1/machines/:id/start` (concurrency limit, account holds,
+             *     capacity, placement), and answer `201` with the started machine. When the
+             *     start is refused or fails, the machine this request created is deleted
+             *     and the start's error is returned with `(the machine this request
+             *     created was deleted)` appended; only then is a retry of the same create
+             *     safe. The request lasts a full boot: a client whose own HTTP timeout is
+             *     shorter should set `name` and, when a retry answers `409`, find the
+             *     machine with `GET /v1/machines?name=<name>` instead of creating it again.
+             *     Default `false`: the machine is created stopped and is started with
+             *     `POST /v1/machines/:id/start`.
+             */
+            start?: boolean;
             /** Format: int64 */
             ttlSeconds?: number | null;
+            /**
+             * @description With `start`, wait (bounded) for the machine to be ready before
+             *     answering, as `?waitReady=true` does on the start endpoint. Ignored
+             *     without `start`.
+             */
+            waitReady?: boolean;
             workdir?: string | null;
         };
         CreateMachineSessionRequest: {
@@ -2898,7 +4679,10 @@ export interface components {
             };
             id?: string | null;
         };
-        /** @description `POST /v1/org` creates an organization and makes the caller its owner. */
+        /**
+         * @description `POST /v1/org` creates an organization and makes the caller its owner; `POST /v1/org/sub` a
+         *     sub-organization of the organization the request acts in.
+         */
         CreateOrgRequest: {
             /** @description Human readable name, shown in the console. */
             displayName: string;
@@ -2950,6 +4734,33 @@ export interface components {
             rateExecMicros?: number;
             /** Format: int64 */
             rateMemoryGbHourMicros?: number;
+            /**
+             * Format: int64
+             * @description Micros a GB-hour of what an account keeps in the volume store, on bytes
+             *     as stored. Left out, 41 ($0.03 a GB-month): a plan written before there
+             *     was such a rate does not make volumes free by being saved again.
+             */
+            rateVolumeGbHourMicros?: number;
+        };
+        /**
+         * @description Body for `POST /v1/machines/{id}/port-links`. Empty asks for the machine's
+         *     own links, which last until revoked; `ttlSeconds` asks for new links that
+         *     stop working on their own.
+         */
+        CreatePortLinksRequest: {
+            /**
+             * Format: int32
+             * @description With `ttlSeconds`, limit the new link to this published guest port.
+             *     Omitted opens every published port.
+             */
+            port?: number | null;
+            /**
+             * Format: int64
+             * @description Issue new links that expire after this many seconds: 60 to 86400. Each
+             *     request issues a new token, shown only in its response. Omitted keeps
+             *     the machine's own links.
+             */
+            ttlSeconds?: number | null;
         };
         CreateTenantRequest: {
             id?: string | null;
@@ -2967,11 +4778,13 @@ export interface components {
              */
             backend?: string | null;
             /**
-             * @description Durability of the volume. `false`/absent (the default) is **ephemeral** —
-             *     fast node-local storage that is lost if the host node fails. `true` is
-             *     **durable** — a disk that re-attaches to a live node on failover (requires
-             *     the deployment to have a durable backend configured). This is the
-             *     customer-facing knob; it maps to `backend` internally.
+             * @description Durability of the volume. Absent, it is **durable** where the deployment
+             *     offers its volume store to the account: machines that mount it run on any
+             *     node that has the store. `false` is **ephemeral** — node-local storage,
+             *     which ties its machines to that node and is lost if the node fails; it is
+             *     also what an absent value means without the store, or with `node` set.
+             *     `true` is always durable. This is the customer-facing knob; it maps to
+             *     `backend` internally.
              */
             durable?: boolean | null;
             name: string;
@@ -2979,13 +4792,42 @@ export interface components {
             /** Format: int64 */
             sizeGb: number;
         };
+        /**
+         * @description Why a running machine takes a new credential value only at its next start.
+         * @enum {string}
+         */
+        CredentialHeldReason: "engine_too_old" | "node_error";
         /** @description A stored credential, without its value. */
         CredentialInfo: {
             createdAt: string;
+            /** @description Empty for a credential that only sets a header. */
             envVar: string;
             hosts: string[];
             name: string;
+            /** @description The request header the value is set in, for a credential that sets one. */
+            setHeader?: string | null;
             updatedAt: string;
+        };
+        /** @description A running machine a credential value was handed to. */
+        CredentialMachine: {
+            /** @description The reason in words, for a person; absent in `live`. */
+            detail?: string | null;
+            machineId: string;
+            reason?: null | components["schemas"]["CredentialHeldReason"];
+        };
+        /**
+         * @description Where a stored credential value went among the running machines that bind
+         *     it. The value is stored either way; a machine in `nextStart` keeps the value
+         *     it booted with until it next starts.
+         */
+        CredentialRollout: {
+            /** @description Machines that use the new value from their next request. */
+            live: components["schemas"]["CredentialMachine"][];
+            /**
+             * @description Machines that use the new value only from their next start, each with
+             *     the reason. Each also gets a machine event saying so.
+             */
+            nextStart: components["schemas"]["CredentialMachine"][];
         };
         DeployRequest: {
             coLocateWith?: string | null;
@@ -3063,6 +4905,11 @@ export interface components {
             /** @description Human-readable description of what failed and how to resolve it. */
             detail: string;
             /**
+             * @description Whether the same request can succeed if sent again unchanged. True for
+             *     408, 429, 502, 503 and 504, which also carry `Retry-After`.
+             */
+            retryable?: boolean;
+            /**
              * Format: int32
              * @description HTTP status code, repeated in the body for log-friendly errors.
              */
@@ -3078,8 +4925,28 @@ export interface components {
             level: string;
             message: string;
         };
+        /**
+         * @description Body of `POST /v1/machines/{id}/execs/{exec_id}/resize`: the terminal's
+         *     new size.
+         */
+        ExecResizeRequest: {
+            /**
+             * Format: int32
+             * @description Columns.
+             */
+            cols: number;
+            /**
+             * Format: int32
+             * @description Rows.
+             */
+            rows: number;
+        };
         /** @enum {string} */
         FilesystemAction: "resume" | "observe" | "acquire" | "renew" | "publish" | "release";
+        /** @description The authenticated login to allow on a personal account. */
+        FilesystemBrowserLogin: {
+            subject: string;
+        };
         /** @description Short-lived volume access. Never log or persist this response. */
         FilesystemGrant: {
             accessToken: string;
@@ -3087,6 +4954,15 @@ export interface components {
             /** Format: int64 */
             expiresIn: number;
             prefix: string;
+            /** @description Whether the volume is shared; the client mounts it in that mode only. */
+            shared: boolean;
+        };
+        /** @description Storage allowance in bytes and price per decimal GB-month. */
+        FilesystemPrice: {
+            /** Format: int64 */
+            gbMonthMicros: number;
+            /** Format: int64 */
+            includedBytes: number;
         };
         FilesystemSession: {
             action: components["schemas"]["FilesystemAction"];
@@ -3114,6 +4990,8 @@ export interface components {
              * @description Days to keep superseded snapshot references. Zero keeps all references.
              */
             retentionDays: number;
+            /** @description Several writers commit to it through the coordinator. */
+            shared: boolean;
             /** Format: int64 */
             storedBytes: number;
         };
@@ -3130,6 +5008,12 @@ export interface components {
              *     non-empty.
              */
             count?: number;
+            /**
+             * Format: double
+             * @description Cores each child is expected to keep busy, as for a single branch. A
+             *     batch the node cannot hold is refused with how many children fit.
+             */
+            expectedBusyCpus?: number | null;
             /** @description Keep the source paused as a reusable branch base, as for a single branch. */
             freezeSource?: boolean;
             /** @description Keep the source's machine-id in every child, as for a single branch. */
@@ -3153,6 +5037,12 @@ export interface components {
              *     fresh host ports so siblings do not collide.
              */
             ports?: components["schemas"]["MachinePort"][];
+            /**
+             * Format: int32
+             * @description Seconds to keep retrying the whole batch while it is refused for
+             *     capacity, as for a single branch. The batch is still all or nothing.
+             */
+            waitForCapacitySeconds?: number | null;
         };
         /** @description Result of a batch branch: the children, in request order. */
         ForkBatchResponse: {
@@ -3166,6 +5056,14 @@ export interface components {
              *     memory copy while the child boots; its descendants remain copy-on-write.
              */
             branchable?: boolean;
+            /**
+             * Format: double
+             * @description Cores the child is expected to keep busy, for branch admission: a
+             *     branch that would take its node's busy CPUs past the node's ceiling runs
+             *     on another node instead. Omitted = all of its vCPUs; kept within 0.25
+             *     and its vCPUs.
+             */
+            expectedBusyCpus?: number | null;
             /**
              * @description Keep the source paused as a reusable branch base instead of resuming it.
              *     Later branches restore the same checkpoint, and a frozen source no longer
@@ -3194,6 +5092,15 @@ export interface components {
              *     ports are always allocated by the control plane; any `hostPort` is ignored.
              */
             ports?: components["schemas"]["MachinePort"][];
+            /**
+             * Format: int32
+             * @description Seconds to keep retrying a branch refused for capacity (503
+             *     `insufficient_capacity`) before giving up with that refusal, so a
+             *     momentarily full node or fleet delays the branch instead of failing it.
+             *     0 = refuse at once. Omitted = the control's default (0 unless its
+             *     operator set one). At most 300.
+             */
+            waitForCapacitySeconds?: number | null;
         };
         GroupInfo: {
             createdAt: string;
@@ -3223,6 +5130,11 @@ export interface components {
         };
         /** @enum {string} */
         HealthCheckType: "http" | "tcp" | "exec";
+        /**
+         * @description What the idle sweep does to a machine past its auto-stop timeout.
+         * @enum {string}
+         */
+        IdleAction: "stop" | "pause";
         InstanceInfo: {
             /** Format: int64 */
             generation: number;
@@ -3236,7 +5148,8 @@ export interface components {
         InviteMemberRequest: {
             /** @description The address to invite, matched case-insensitively against the IdP's verified address. */
             email: string;
-            /** @description `owner`, `admin` or `member`. */
+            reach?: null | components["schemas"]["ReachSpec"];
+            /** @description `owner`, `admin` or `member`; on a sub-organization `admin`, `member` or `downstream`. */
             role: string;
         };
         /**
@@ -3244,7 +5157,15 @@ export interface components {
          *     email provider configured (the admin can copy and share it directly).
          */
         InviteResult: {
-            /** @description Whether the link was handed to a mailer; false on a deployment with none. */
+            /**
+             * @description Why the email did not go out when one was attempted, so the inviter can
+             *     share the link instead; absent when it was sent or none was attempted.
+             */
+            emailError?: string | null;
+            /**
+             * @description Whether the email provider accepted the invitation email; false on a
+             *     deployment with no provider, or when the provider refused it.
+             */
             emailSent: boolean;
             /** @description The accept link, carrying the only readable copy of the token. */
             invitationUrl?: string | null;
@@ -3313,6 +5234,7 @@ export interface components {
             env?: {
                 [key: string]: string;
             };
+            /** @description `python`, `javascript`, `sh` or `bash`. */
             language: string;
             /** Format: int64 */
             timeoutSeconds?: number | null;
@@ -3349,6 +5271,11 @@ export interface components {
              *     running the command as the wrong account.
              */
             user?: string | null;
+        };
+        /** @description Node-confirmed absence of a soft-deleted machine's backing execution. */
+        MachineDeletionInfo: {
+            executionGone: boolean;
+            machineId: string;
         };
         MachineExecResponse: {
             /** Format: int64 */
@@ -3395,7 +5322,11 @@ export interface components {
              *     ones whose source pinned no arch. Populated by the server's `machine_info`.
              */
             arch?: string | null;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Idle seconds before the machine is stopped, as requested at create; `0`
+             *     means never auto-stop and `null` means the platform default applies.
+             */
             autoStopSeconds?: number | null;
             /**
              * Format: int32
@@ -3412,6 +5343,18 @@ export interface components {
             createdAt: string;
             /** @description The account id of whoever created the machine; null when nobody is. */
             createdBy?: string | null;
+            /**
+             * Format: int64
+             * @description Maximum number of backing layers across storage, overlay and cache disks.
+             *     Measured on machine detail requests; omitted when unavailable. A raw or
+             *     standalone disk has depth zero. This is not the branch generation.
+             */
+            diskChainDepth?: number | null;
+            /**
+             * @description Environment variable names with every value replaced by `[REDACTED]`.
+             *     Original values are write-only through the API and remain available to
+             *     the machine at runtime; machine responses never disclose them.
+             */
             env: {
                 [key: string]: string;
             };
@@ -3431,7 +5374,15 @@ export interface components {
             forkGeneration?: number | null;
             /** @description Legacy alias for `branchable`. */
             forkable?: boolean;
+            /**
+             * @description What to do next with a machine that has never been started: machines are
+             *     created stopped, so this names the start call (or `"start": true` on
+             *     create). Absent once the machine has run.
+             */
+            hint?: string | null;
             id: string;
+            /** @description What the machine's auto-stop timeout does to it: `stop` or `pause`. */
+            idleAction?: components["schemas"]["IdleAction"];
             /** @description Labels set at create time (or inherited from a branch source). */
             labels?: {
                 [key: string]: string;
@@ -3440,12 +5391,23 @@ export interface components {
             name?: string | null;
             network: components["schemas"]["MachineNetwork"];
             /**
+             * Format: int64
+             * @description For a running branchable machine: free host memory (MiB) on its node after
+             *     the node's branch reserve, from the node's last heartbeat. Branches land on
+             *     their source's node, so this bounds a fan-out: each child needs its boot
+             *     overhead plus whatever it writes, and a first branch also copies the
+             *     source's private memory. A branch the node cannot hold is refused with
+             *     503 `insufficient_capacity`. Absent when the node does not report memory.
+             */
+            nodeHeadroomMib?: number | null;
+            /**
              * @description Immediate live-RAM checkpoint this machine was branched from. `null` for
              *     ordinary machines and root checkpoints.
              */
             parentMachineId?: string | null;
             /** @description Published ports with their allocated node host ports. */
             ports?: components["schemas"]["MachinePort"][];
+            project?: null | components["schemas"]["ProjectRef"];
             /**
              * @description Whether the machine is READY to do work. `state == "started"` only means
              *     the VM process launched on the node — the guest OS and your in-VM workload
@@ -3467,6 +5429,12 @@ export interface components {
              *     if you want when the machine came into existence.
              */
             readyAt?: string | null;
+            recovery?: null | components["schemas"]["MachineRecovery"];
+            /**
+             * @description Why the last recovery export failed, when it did; a recovery point taken
+             *     before it still stands. On machine detail requests.
+             */
+            recoveryError?: string | null;
             resources: components["schemas"]["MachineResources"];
             /**
              * @description Root source for this live branch lineage. A root points to itself;
@@ -3489,6 +5457,110 @@ export interface components {
             url?: string | null;
             workdir?: string | null;
         };
+        /** @description A job and what is known about it. */
+        MachineJob: {
+            /** @description The command as it was run (argv). */
+            command: string[];
+            createdAt: string;
+            /**
+             * Format: int32
+             * @description The command's exit code once `exited`; 143 when it was cancelled or
+             *     hit its timeout.
+             */
+            exitCode?: number | null;
+            finishedAt?: string | null;
+            id: string;
+            /**
+             * @description Why a `lost` job never finished: `machine_<state>` (the machine was not
+             *     running, e.g. `machine_stopped`), `machine_restarted`,
+             *     `wrapper_exited_without_status` (its wrapper died without recording an
+             *     exit code), `never_started` (it never started within the grace period),
+             *     `start_failed: <reason>`, or, when the job's files in the machine were
+             *     not what its wrapper wrote, `invalid_wpid`, `wpid_not_owned` or
+             *     `job_dir_invalid`.
+             */
+            lostReason?: string | null;
+            machineId: string;
+            /**
+             * @description `running`, `exited` (see `exitCode`), or `lost`: it never finished,
+             *     because it could not start or the machine stopped or restarted while
+             *     it ran (see `lostReason`).
+             */
+            state: string;
+            /**
+             * Format: int64
+             * @description Bytes of stderr written so far, when the machine was asked.
+             */
+            stderrBytes?: number | null;
+            /**
+             * Format: int64
+             * @description Bytes of stdout written so far, when the machine was asked.
+             */
+            stdoutBytes?: number | null;
+        };
+        /** @description A machine's jobs, newest first. */
+        MachineJobList: {
+            jobs: components["schemas"]["MachineJob"][];
+        };
+        /** @description A slice of a job's stdout or stderr. */
+        MachineJobOutput: {
+            /** @description The slice as lossy UTF-8. */
+            data: string;
+            /**
+             * Format: byte
+             * @description The slice, byte-exact (base64).
+             */
+            dataB64?: string;
+            /**
+             * @description True once the job has finished and this slice reaches the end of the
+             *     stream: nothing more will be written. A read with `wait` also counts a
+             *     job whose wrapper is gone without an exit code (`lost`) as finished.
+             */
+            eof: boolean;
+            /**
+             * Format: int64
+             * @description Byte offset to ask for next.
+             */
+            nextOffset: number;
+            /**
+             * Format: int64
+             * @description Byte offset this slice starts at.
+             */
+            offset: number;
+            /**
+             * Format: int64
+             * @description Bytes the stream held when this slice was read.
+             */
+            size?: number | null;
+            /** @description `stdout` or `stderr`. */
+            stream: string;
+        };
+        /**
+         * @description Start a command as a job: it runs detached, and its output and exit code
+         *     are kept in the machine until read, so a client can disconnect and poll.
+         */
+        MachineJobRequest: {
+            command: components["schemas"]["CommandSpec"];
+            cwd?: string | null;
+            env?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int64
+             * @description Stop the job with SIGTERM after this many seconds. Unset: no limit.
+             */
+            timeoutSeconds?: number | null;
+            /** @description Run as this user (image user name or `uid[:gid]`). */
+            user?: string | null;
+        };
+        /** @description Answer to a keep-alive: when the machine idles out if nothing else touches it. */
+        MachineKeepaliveResponse: {
+            /**
+             * @description RFC 3339 instant the machine stops or pauses (per `idleAction`) if it
+             *     sees no further activity; `null` when it never auto-stops.
+             */
+            idleDeadline?: string | null;
+        };
         /**
          * @description One complete live branch lineage, suitable for rendering as a tree. Parent
          *     relationships remain on each machine so clients do not have to infer them
@@ -3497,6 +5569,70 @@ export interface components {
         MachineLineage: {
             machines: components["schemas"]["MachineInfo"][];
             rootMachineId: string;
+        };
+        /**
+         * @description One reading of a machine's resource use, taken from its node when asked
+         *     (`GET /v1/machines/{id}/metrics`).
+         *
+         *     CPU is a counter: utilization over an interval is the change in
+         *     `cpuMillis` divided by the elapsed milliseconds times `vcpus`. The counter
+         *     starts again at 0 when the machine's VM restarts. Readings are present only
+         *     while the machine is `started` and its node answers.
+         */
+        MachineMetricsResponse: {
+            /** @description When the node was read, RFC3339 with milliseconds. */
+            at: string;
+            /**
+             * Format: int32
+             * @description A CPU limit in force right now, in thousandths of a CPU.
+             */
+            cpuLimitMillicpus?: number | null;
+            /**
+             * Format: int64
+             * @description CPU time the machine has used since its VM started, in milliseconds.
+             */
+            cpuMillis?: number | null;
+            /**
+             * Format: int64
+             * @description Disk size in GiB.
+             */
+            diskGb?: number | null;
+            /**
+             * Format: int64
+             * @description Disk space in use in MiB.
+             */
+            diskUsedMb?: number | null;
+            /**
+             * Format: int64
+             * @description Bytes the machine has sent out since its VM started.
+             */
+            egressBytes?: number | null;
+            /** @description The machine these readings are for. */
+            machineId: string;
+            /**
+             * Format: int32
+             * @description The machine's memory size in MiB.
+             */
+            memoryLimitMb: number;
+            /**
+             * Format: int64
+             * @description Memory in use in MiB, with pages shared with branches split among them
+             *     (the figure memory is billed on).
+             */
+            memoryMb?: number | null;
+            pressure?: null | components["schemas"]["MachinePressure"];
+            /**
+             * Format: int64
+             * @description Resident memory in MiB, counting shared pages in full.
+             */
+            rssMb?: number | null;
+            /** @description The machine's state when read. */
+            state: string;
+            /**
+             * Format: int32
+             * @description The machine's vCPUs.
+             */
+            vcpus: number;
         };
         MachineMountSpec: {
             /** @description Mount path inside the VM. */
@@ -3536,6 +5672,28 @@ export interface components {
              */
             port: number;
         };
+        /** @description Pressure stall readings from inside the guest. */
+        MachinePressure: {
+            cpu: components["schemas"]["PressureReading"];
+            io: components["schemas"]["PressureReading"];
+            memory: components["schemas"]["PressureReading"];
+        };
+        /**
+         * @description The state a machine comes back from after its host is lost: the export of its
+         *     filesystem taken when it last stopped. A cold start after node loss creates the
+         *     machine from it instead of from its original source. A machine that was running
+         *     when its host died loses its memory and what it wrote since that stop.
+         */
+        MachineRecovery: {
+            /** @description Its CPU architecture (`amd64`/`arm64`), a hard placement constraint. */
+            arch?: string | null;
+            /** @description When it was taken (RFC 3339): the stop it captures. */
+            at: string;
+            /** @description The recovery artifact: a `.smolmachine` reference in the account's registry namespace. */
+            reference: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
         MachineResources: {
             /** Format: int32 */
             cpus?: number;
@@ -3548,6 +5706,7 @@ export interface components {
         MachineSessionInfo: {
             createdAt: string;
             cwd?: string | null;
+            /** @description Session environment variable names with every value replaced by `[REDACTED]`. */
             env: {
                 [key: string]: string;
             };
@@ -3557,6 +5716,15 @@ export interface components {
             status: string;
         };
         MachineSource: {
+            arch?: string | null;
+            /**
+             * @description The original uploaded checkpoint ID, not a registry reference.
+             *     Subsequent pauses use their own tenant-scoped restore association.
+             */
+            reference: string;
+            /** @enum {string} */
+            type: "checkpoint";
+        } | {
             /**
              * @description Requested CPU arch ("arm64"/"amd64"). Optional: an OCI image is
              *     usually multi-arch (the node pulls its own variant), so `None`
@@ -3625,6 +5793,11 @@ export interface components {
             /** @description Tenant status (`active`, `waitlisted`, `suspended`). */
             tenantStatus?: string | null;
         };
+        /** @description `PATCH /v1/machines/{id}/project`. */
+        MoveMachineRequest: {
+            /** @description The project's name or id to move the machine into; `null` moves it under the organization. */
+            project?: string | null;
+        };
         NodeInfo: {
             address: string;
             /** Format: int32 */
@@ -3640,6 +5813,24 @@ export interface components {
              *     an older node/runtime that doesn't report it.
              */
             bootId?: string | null;
+            /**
+             * Format: int64
+             * @description Share of a branch child's guest memory, in thousandths, the node's engine
+             *     charges per child on top of the boot overhead, for the pages the child
+             *     will dirty. `None` when the runtime does not report it.
+             */
+            branchChildGrowthPermille?: number | null;
+            /**
+             * Format: int64
+             * @description Boot overhead (MB) the node's engine charges per branch child.
+             */
+            branchChildOverheadMb?: number | null;
+            /**
+             * Format: int64
+             * @description Host memory (MB) the node's engine keeps free when admitting a branch.
+             *     `None` when the runtime does not report it or branch admission is off.
+             */
+            branchReserveMb?: number | null;
             /**
              * @description PEM-encoded certificate signing request, sent only at registration. When
              *     present, the control plane signs it as the node's mTLS **server** cert
@@ -3658,11 +5849,58 @@ export interface components {
              *     the (higher, hysteretic) un-cordon threshold. `None` = not disk-cordoned.
              */
             diskCordonedAt?: string | null;
+            /**
+             * Format: float
+             * @description Measured host CPU pressure: the percent of wall time over the last minute
+             *     that at least one runnable task on the host waited for a CPU (Linux PSI,
+             *     `/proc/pressure/cpu` `some avg60`). Unlike `used_cpus` and the reserved
+             *     `available_cpus` ledger, this sees contention from everything on the host,
+             *     so placement ranks a node that is busy for real below an idle one. `None`
+             *     from a node that cannot measure it (non-Linux, PSI disabled, older agent).
+             */
+            hostCpuPressurePct?: number | null;
+            /**
+             * Format: float
+             * @description Measured host disk pressure: the percent of wall time over the last
+             *     minute that at least one task on the host waited for disk I/O (Linux PSI,
+             *     `/proc/pressure/io` `some avg60`), counted only while one of its disks
+             *     holds several requests waiting on average over the same minute, and 0
+             *     otherwise: on a quiet host a single task reading one request at a time
+             *     reads as high as a saturated disk. A node whose disk is saturated looks
+             *     idle by CPU and memory while every machine on it waits to flush, so
+             *     placement ranks it below a node whose disk keeps up. `None` from a node
+             *     that cannot measure it (non-Linux, PSI disabled, older agent).
+             */
+            hostIoPressurePct?: number | null;
+            /**
+             * Format: int64
+             * @description Host memory (MB) the node's runtime can still use right now (the kernel's
+             *     available memory, bounded by its cgroup). This is what the engine checks a
+             *     branch against, and what memory headroom is computed from.
+             */
+            hostMemoryAvailableMb?: number | null;
+            /**
+             * Format: int64
+             * @description Physical host memory (MB) the node's runtime has, as reported on its
+             *     `/capacity`. Unlike `total_memory_mb`, the schedulable ceiling scaled by
+             *     the memory overcommit ratio, this is real memory. `None` from a node whose
+             *     runtime does not report it.
+             */
+            hostMemoryTotalMb?: number | null;
             id: string;
             labels: {
                 [key: string]: string;
             };
             lastHeartbeatAt?: string | null;
+            /**
+             * @description Set (RFC3339) when the control plane soft-cordons this node for MEMORY
+             *     pressure: its runtime-reported free host memory dropped below the cordon
+             *     threshold, so it stops receiving NEW placements. Branches still land here
+             *     (they must share their source's memory). Cleared when free memory recovers
+             *     past the higher, hysteretic un-cordon threshold. Control-plane owned; a
+             *     node never reports it.
+             */
+            memoryCordonedAt?: string | null;
             registeredAt: string;
             /**
              * Format: int64
@@ -3728,6 +5966,9 @@ export interface components {
             id: string;
             /** @description The account id of the person who sent it. */
             invitedBy: string;
+            /** @description Whether the person will reach only the projects and machines of `reach`. */
+            limited?: boolean;
+            reach?: null | components["schemas"]["ReachSpec"];
             /** @description The role the membership row will carry: `owner`, `admin` or `member`. */
             role: string;
         };
@@ -3740,10 +5981,19 @@ export interface components {
         /** @description A member of an organization, with their org roles. */
         OrgMember: {
             email?: string | null;
+            /** @description Whether the person reaches only the projects and machines of their reach. */
+            limited?: boolean;
             /** @description Always null: the roster is read from our own rows, which hold no profile. */
             name?: string | null;
             /** @description Always null, for the same reason as `name`. */
             picture?: string | null;
+            /**
+             * @description Whether a member or downstream row here is held by the sub-organization's provider (an owner
+             *     or admin of its parent), whom no reach limits; read only for those rows, the ones a reach
+             *     could limit, and shown only to a caller holding `members:write`.
+             */
+            provider?: boolean;
+            reach?: null | components["schemas"]["ReachSpec"];
             roles: string[];
             /** @description The person's own account id; memberships, roles and removal key on it, not the IdP subject. */
             userId: string;
@@ -3754,12 +6004,23 @@ export interface components {
             displayName?: string | null;
             /** @description When the caller last acted here, or null if never; the list orders by it, latest first. */
             lastUsedAt?: string | null;
+            /** @description Whether the caller reaches only the projects and machines of `reach` here. */
+            limited?: boolean;
             /** @description The slug, unique across the fleet and final once chosen. */
             name: string;
-            /** @description The role the caller holds here: `owner`, `admin` or `member`. */
+            reach?: null | components["schemas"]["ReachSpec"];
+            /**
+             * @description The role the caller holds here: `owner`, `admin` or `member`, or on a sub-organization
+             *     `admin`, `member` or `downstream`.
+             */
             role: string;
             /** @description The account's state: `active`, `suspended`, `waitlisted` or `deleted`. */
             status: string;
+            /**
+             * @description Whether this is a sub-organization, which another organization owns and pays for: true
+             *     for an `admin` or `member` there, and false for `downstream`, who is told nothing of it.
+             */
+            subOrganization: boolean;
             /** @description The organization's tenant id used in `Smol-Tenant` to act in this account. */
             tenantId: string;
         };
@@ -3782,11 +6043,24 @@ export interface components {
             canManageMembers: boolean;
             /** @description The display name the owner may rename; null when the account is not an organization. */
             displayName?: string | null;
+            /**
+             * @description Whether the caller is an API key rather than a signed-in person; a key edits no member,
+             *     invitation or key reach.
+             */
+            isApiKey?: boolean;
             /** @description True when the account is an organization (vs an individual login). */
             isOrganization: boolean;
+            /** @description Whether the caller, a key or a person, reaches only some of the account's machines. */
+            limited?: boolean;
             /** @description The slug, unique and final once chosen; null when the account is not an organization. */
             name?: string | null;
             quota?: null | components["schemas"]["OrgQuota"];
+            reach?: null | components["schemas"]["ReachSpec"];
+            /**
+             * @description The scopes the caller holds in this account, so a client offers only what it may do; given
+             *     by `GET /v1/org` alone, since a create, convert or rename answers before the caller acts there.
+             */
+            scopes?: string[] | null;
             /** @description The org's tenant id for `Smol-Tenant`; null when the account is not an organization. */
             tenantId?: string | null;
         };
@@ -3799,6 +6073,8 @@ export interface components {
             id: string;
             /** @description The account id of the person who sent it. */
             invitedBy: string;
+            /** @description Whether the membership will reach only some of the organization's projects and machines. */
+            limited?: boolean;
             /** @description The organization's display name, falling back to its slug, since the caller has no roster. */
             organization: string;
             /** @description The role the membership row will carry: `owner`, `admin` or `member`. */
@@ -3836,6 +6112,11 @@ export interface components {
             maxMachines: number;
             /** Format: int64 */
             maxMemoryMb: number;
+            /**
+             * Format: int64
+             * @description Minimum per running machine-hour, offset by active CPU and memory.
+             */
+            minimumHourMicros?: number | null;
             /** Format: int64 */
             monthlyBudgetMicros?: number | null;
             /**
@@ -3861,13 +6142,65 @@ export interface components {
             /** Format: int64 */
             rateMemoryGbHourMicros: number;
             /**
+             * Format: int64
+             * @description Micros a GB-hour of what the account keeps in the volume store, on
+             *     bytes as stored (41 is $0.03 a GB-month).
+             */
+            rateVolumeGbHourMicros?: number;
+            /**
              * @description Whether a tenant may switch itself onto this plan. Operator-only tiers
              *     are false and never appear in the self-serve list.
              */
             selfServe?: boolean;
+            storage?: null | components["schemas"]["FilesystemPrice"];
+            /** @description Whether an organization on this plan may hold sub-organizations. */
+            subOrganizations?: boolean;
+        };
+        /**
+         * @description A machine's port links: one URL per published port that reaches it with no
+         *     login, for clients that cannot send an API key (a sandbox framework's
+         *     tunnel URL). Holding a link is the credential; revoke them all with
+         *     `DELETE /v1/machines/{id}/port-links`.
+         */
+        PortLinksResponse: {
+            /**
+             * @description When the links stop working, for links issued with `ttlSeconds`; absent
+             *     for the machine's own links, which last until revoked.
+             */
+            expiresAt?: string | null;
+            /**
+             * @description The link for each published guest port, keyed by the port. A port
+             *     published later reaches the machine through `https://p<port>-<token>.<appsDomain>`
+             *     with the same token.
+             */
+            urls: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description Guest boot identity observed in the running machine of an exact restore receipt.
+         *     An observation, not a lease: compare it with the identity saved before capture.
+         */
+        PortableCheckpointExecutionInfo: {
+            bootId: string;
+            checkpointId: string;
+            /** @description Current idle policy; observed alongside the execution, never inferred by a client. */
+            idleAction: components["schemas"]["IdleAction"];
+            machineId: string;
+            requestId: string;
         };
         /** @description Portable live-state capture; only `available` denotes a completed upload. */
         PortableCheckpointInfo: {
+            /**
+             * @description The agent series whose version this checkpoint holds; it refuses `DELETE` while the
+             *     version stands. Set in `GET /v1/checkpoints`.
+             */
+            agentSeries?: string | null;
+            /**
+             * Format: int64
+             * @description That version's number.
+             */
+            agentVersion?: number | null;
             arch: string;
             createdAt: string;
             /** @description Authenticated endpoint that downloads the `.smolcheckpoint` file. */
@@ -3879,11 +6212,87 @@ export interface components {
              */
             engineVersion?: string | null;
             id: string;
+            /**
+             * @description The machine it was captured from has been deleted. The checkpoint stays
+             *     until it is deleted itself, and can still be restored or downloaded.
+             */
+            machineDeleted?: boolean;
             machineId: string;
             /** Format: int64 */
             sizeBytes: number;
-            /** @description `creating`, `available`, `failed`, or `deleting`. */
+            /** @description `creating`, `uploading`, `available`, `failed`, or `deleting`. */
             status: string;
+        };
+        /** @description Immutable receipt of a committed restore, with its current pending source. */
+        PortableCheckpointRestoreInfo: {
+            checkpointId: string;
+            machineId: string;
+            /**
+             * @description Saved execution after the restored guest ran and paused; may differ from
+             *     checkpointId. Observation only: resume must claim this exact checkpoint.
+             */
+            pausedCheckpointId?: string | null;
+            /**
+             * @description Current pending restore, if available. A stopped machine with no pending
+             *     checkpoint must not be mistaken for execution that has never started.
+             */
+            pendingCheckpointId?: string | null;
+            requestId: string;
+        };
+        /**
+         * @description Percent of recent time at least one task (`some`) or every task (`full`)
+         *     waited for a resource.
+         */
+        PressureReading: {
+            /**
+             * Format: double
+             * @description Over the last 10 seconds; always 0 for CPU.
+             */
+            fullAvg10: number;
+            /**
+             * Format: double
+             * @description Over the last 60 seconds; always 0 for CPU.
+             */
+            fullAvg60: number;
+            /**
+             * Format: double
+             * @description Over the last 10 seconds.
+             */
+            someAvg10: number;
+            /**
+             * Format: double
+             * @description Over the last 60 seconds.
+             */
+            someAvg60: number;
+        };
+        /**
+         * @description A project: a name inside an organization that machines, checkpoints and agent sessions may be
+         *     in. A limited credential reaches what is in the projects it is given.
+         */
+        ProjectInfo: {
+            createdAt: string;
+            id: string;
+            /**
+             * Format: int64
+             * @description Live machines in the project.
+             */
+            machineCount: number;
+            name: string;
+        };
+        /** @description A project as a machine names it. */
+        ProjectRef: {
+            id: string;
+            name: string;
+        };
+        /** @description `POST /v1/projects` and `PATCH /v1/projects/{id}`. */
+        ProjectRequest: {
+            /** @description Unique in the organization: letters, digits, `-` and `_`, at most 63 characters. */
+            name: string;
+        };
+        /** @description Make a ready version the one new sessions start from. */
+        PromoteAgentVersionRequest: {
+            /** Format: int64 */
+            version: number;
         };
         /**
          * @description The lifetime count of machine starts on the platform, served UNAUTHENTICATED
@@ -3905,9 +6314,7 @@ export interface components {
             updatedAt: string;
         };
         /**
-         * @description The published rate card, served UNAUTHENTICATED at `GET /v1/pricing`. Read
-         *     straight from the default plan so the public pricing page and the in-console
-         *     billing breakdown share ONE source of truth — no hand-synced copy to drift.
+         * @description Public rate card served by GET /v1/pricing.
          *     All rates are in micros (1e-6 USD).
          */
         PublicPricing: {
@@ -3935,6 +6342,10 @@ export interface components {
              * @description Network egress per GB.
              */
             egressGbMicros: number;
+            /** @description Filesystem rates by self-serve plan, when metering is enabled. */
+            filesystems?: {
+                [key: string]: components["schemas"]["FilesystemPrice"];
+            };
             /**
              * Format: int64
              * @description Deprecated alias of [`Self::signup_credit_micros`], kept so clients written
@@ -3950,12 +6361,22 @@ export interface components {
             memoryGbHourMicros: number;
             /**
              * Format: int64
+             * @description Minimum per running machine-hour, offset by active CPU and memory.
+             */
+            minimumHourMicros?: number | null;
+            /**
+             * Format: int64
              * @description One-time credit granted when an account is created, in micros. It is paid
              *     into the account's prepaid balance and drawn down like any other credit —
              *     it does NOT reset monthly and is not a per-period discount.
              */
             signupCreditMicros: number;
-            /** @description Graduated volume-discount bands, low bound → high. */
+            /**
+             * Format: int64
+             * @description Micros a GB-hour of what is kept in the volume store, on bytes as stored.
+             */
+            volumeGbHourMicros?: number;
+            /** @description Always empty: the volume discount was removed. Kept so existing clients parse. */
             volumeTiers: components["schemas"]["VolumeTier"][];
         };
         /** @description The version a publish created, and the cache disk it now belongs to. */
@@ -3964,7 +6385,29 @@ export interface components {
             version: components["schemas"]["CacheDiskVersionInfo"];
         };
         /**
-         * @description An S3-compatible bucket mounted into the machine.
+         * @description Where a key or a person reaches. Unlimited, it is every machine of the account; limited, only
+         *     the machines in `projects` and the single `machines` named, and none of the organization's own
+         *     objects (volumes, pools, cache disks, credentials, own images, custom domains). Of groups it
+         *     lists and reads each one, and deploys, destroys, scales, redeploys or promotes none and reads
+         *     no group's logs.
+         */
+        ReachSpec: {
+            limited: boolean;
+            /** @description Machine ids; only with `limited`. */
+            machines?: string[];
+            /** @description Project ids; only with `limited`. */
+            projects?: string[];
+        };
+        /**
+         * @description A filesystem of the account's, or an S3-compatible bucket, mounted into the
+         *     machine.
+         *
+         *     Every machine and computer that has a shared filesystem open can write to it.
+         *     One made without `shared` has one writer at a time: a machine that mounts it
+         *     read-write asks the computer writing it to hand over, and keeps it until it
+         *     stops; others read meanwhile. What a machine writes is published every few
+         *     seconds and when it stops. The machine needs open network access and cannot be
+         *     branched or paused.
          *
          *     Deliberately separate from [`MachineMountSpec`], which references a
          *     provisioned cloud volume. The two are opposite kinds of resource: a cloud
@@ -3973,7 +6416,7 @@ export interface components {
          *     the volume type would drag a bucket through claim and node-pinning logic
          *     that works against it.
          *
-         *     Credentials come from the machine's `env` (`AWS_ACCESS_KEY_ID` /
+         *     A bucket's credentials come from the machine's `env` (`AWS_ACCESS_KEY_ID` /
          *     `AWS_SECRET_ACCESS_KEY`, optional `AWS_ENDPOINT_URL` and `AWS_REGION`), the
          *     same place every AWS SDK reads them. Without them the bucket is read
          *     anonymously, which is how public datasets are consumed.
@@ -3983,12 +6426,12 @@ export interface components {
             mountPath: string;
             /** @description Mount as read-only. */
             readonly?: boolean;
-            /** @description `s3://bucket[/prefix]`. */
+            /** @description `fs://NAME` or `s3://bucket[/prefix]`. */
             source: string;
         };
         /** @description What removing somebody from an organization revokes and what it leaves running. */
         RemoveMemberResult: {
-            /** @description The ids of the organization's API keys that were revoked. */
+            /** @description The ids of the API keys that were revoked, on the organization and its sub-organizations. */
             revokedKeyIds: string[];
             /** @description The organization's machines this person created that are left running. */
             runningMachines: components["schemas"]["OrgMachineSummary"][];
@@ -3999,8 +6442,10 @@ export interface components {
             displayName: string;
         };
         /**
-         * @description Change the size of a running machine. Set any of the fields; each one left
-         *     out keeps its current value. RAM and disk only grow; CPUs can also shrink.
+         * @description Change the size of a started, stopped or paused machine. Set any of the
+         *     fields; each one left out keeps its current value. RAM and disk only grow;
+         *     CPUs can also shrink. A stopped or paused machine takes the size at its next
+         *     start or resume.
          */
         ResizeMachineRequest: {
             /**
@@ -4021,8 +6466,222 @@ export interface components {
         };
         /** @description Create a stopped machine from a durable portable checkpoint. */
         RestorePortableCheckpointRequest: {
+            /**
+             * Format: int64
+             * @description Stop the machine after this many idle seconds; a stopped machine with a
+             *     published port wakes on its next request. `0` means never auto-stop. Left
+             *     out, the platform default applies: a machine with a published port stops
+             *     when idle unless the plan includes always-on machines; one without a
+             *     published port keeps running. `0` together with ports is refused (422)
+             *     on a plan without always-on machines when an idle default is in force.
+             */
+            autoStopSeconds?: number | null;
             cacheDisk?: null | components["schemas"]["MachineCacheDiskSpec"];
+            /**
+             * @description Names of stored credentials this machine binds. Each gives the guest a
+             *     placeholder in the credential's variable; the node substitutes the value
+             *     only on HTTPS requests to the credential's hosts, so the machine never
+             *     holds it. Omitted means the credentials the checkpoint's machine binds.
+             *     The restored workload keeps the bindings it was captured with, so this
+             *     may only name some or all of those (422 otherwise): a binding left out
+             *     gets no value and its placeholder is sent as is. Needs a network that
+             *     is not `blocked`, as on create.
+             */
+            credentials?: string[] | null;
+            /**
+             * @description Environment for commands run on the restored machine. Processes already
+             *     running in the checkpoint keep the environment they were captured with;
+             *     only processes started after the restore, such as each exec, see these.
+             *     Omitted means none: env is not copied from the checkpoint's machine.
+             */
+            env?: {
+                [key: string]: string;
+            };
+            idleAction?: null | components["schemas"]["IdleAction"];
+            /**
+             * @description Free-form key/value labels for finding the machine again later
+             *     (`GET /v1/machines?label=key=value`). At most 32; keys are 1-63 chars of
+             *     `[a-z0-9]([a-z0-9._/-]*[a-z0-9])?`, values up to 255 chars. Omitted means
+             *     none: labels are not copied from the checkpoint's machine.
+             */
+            labels?: {
+                [key: string]: string;
+            };
             name: string;
+            network?: null | components["schemas"]["MachineNetwork"];
+            /**
+             * @description Ports to publish (web groups), at most 16. Guest ports only; hostPort is
+             *     allocated. Omitted means the checkpoint's own published ports. The
+             *     restored workload is already listening, so a list naming different guest
+             *     ports from the checkpoint's is refused (422).
+             */
+            ports?: components["schemas"]["MachinePort"][] | null;
+            /**
+             * @description Account-scoped recovery key (1–128 ASCII letters, digits, `_` or `-`).
+             *     A lost response can be resolved with GET /v1/checkpoints/:id/restores/:requestId.
+             *     Reusing a key returns 409 while that machine or its deletion history is retained.
+             */
+            requestId?: string | null;
+        };
+        /**
+         * @description An exec session and the output one read returned. Read again with
+         *     `after` = `next` until `done`.
+         */
+        ResumableExec: {
+            /**
+             * Format: int64
+             * @description Unix milliseconds.
+             */
+            createdAt: number;
+            /** @description The command ended and this answer reaches the end of its output. */
+            done: boolean;
+            /**
+             * Format: int64
+             * @description One past the newest byte produced.
+             */
+            end: number;
+            /** @description Why it ended without an exit code (killed, its machine stopped). */
+            error?: string | null;
+            execId: string;
+            /** Format: int32 */
+            exitCode?: number | null;
+            interactive: boolean;
+            lost?: null | components["schemas"]["ResumableExecGap"];
+            /**
+             * Format: int64
+             * @description The most bytes one stdin frame may carry: 512 KiB on current engines.
+             *     Absent from engines that predate it, whose frames carry at most 64 KiB.
+             */
+            maxStdinFrame?: number | null;
+            /**
+             * Format: int64
+             * @description Pass as `after` on the next read.
+             */
+            next: number;
+            output: components["schemas"]["ResumableExecChunk"][];
+            /**
+             * Format: int64
+             * @description The oldest offset the node still holds.
+             */
+            start: number;
+            /** @description `starting`, `running` or `exited`. */
+            state: string;
+            /**
+             * Format: int64
+             * @description The last stdin frame applied (0 = none).
+             */
+            stdinApplied: number;
+            tty: boolean;
+        };
+        /** @description One piece of an exec session's output. */
+        ResumableExecChunk: {
+            /** @description The bytes, base64. */
+            data: string;
+            /**
+             * Format: int64
+             * @description Offset of the first byte; stdout and stderr share one offset space.
+             */
+            offset: number;
+            /** @description `stdout` or `stderr`. */
+            stream: string;
+        };
+        /** @description Offsets a reader asked for that the node no longer holds. */
+        ResumableExecGap: {
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            to: number;
+        };
+        /**
+         * @description Start a resumable exec: a command the machine's node owns, which outlives the
+         *     connection that started it. Its output is read by offset with
+         *     `GET /v1/machines/{id}/execs/{execId}?after=N`, each byte once; its exit
+         *     code is kept until read. A client that loses its connection, or whose
+         *     control restarts, reads again from the last `next` it received.
+         */
+        ResumableExecRequest: {
+            /** Format: int32 */
+            cols?: number | null;
+            command: components["schemas"]["CommandSpec"];
+            cwd?: string | null;
+            env?: {
+                [key: string]: string;
+            };
+            /**
+             * @description The session's id, 8 to 64 of `[A-Za-z0-9_-]`. Choose it before the first
+             *     try: a start retried with the same id answers with the session the
+             *     first try made instead of running the command twice. Generated when
+             *     absent.
+             */
+            execId?: string | null;
+            /**
+             * @description Keep stdin open for numbered frames (`POST .../stdin` or the attach
+             *     WebSocket). An interactive session nobody reads for two minutes is
+             *     killed, as closing an interactive exec kills its command.
+             */
+            interactive?: boolean;
+            /** Format: int32 */
+            rows?: number | null;
+            /** @description Written to stdin at the start; stdin then closes unless `interactive`. */
+            stdin?: string | null;
+            /**
+             * Format: int64
+             * @description Kill the command after this many seconds (exit code 124). Defaults to
+             *     600 like `exec`; an interactive session has no default.
+             */
+            timeoutSeconds?: number | null;
+            /** @description Run on a terminal (implies `interactive`); stderr joins stdout. */
+            tty?: boolean;
+            user?: string | null;
+            /**
+             * Format: int64
+             * @description Wait up to this many seconds (at most 25) for output or the exit, and
+             *     answer with the output from offset 0: a short command then takes this
+             *     one request.
+             */
+            waitSeconds?: number | null;
+        };
+        /**
+         * @description One numbered stdin frame for an interactive exec session. Frame `seq`
+         *     applies only after frame `seq - 1`; a frame already applied is acknowledged
+         *     and ignored, so resending after a lost answer is safe.
+         */
+        ResumableExecStdin: {
+            /**
+             * @description At most the session's `maxStdinFrame` bytes (512 KiB on current
+             *     engines, 64 KiB on older ones), base64.
+             */
+            data?: string;
+            /** @description Close stdin after this frame. */
+            eof?: boolean;
+            /**
+             * Format: int64
+             * @description The first frame is 1.
+             */
+            seq: number;
+        };
+        /** @description Resume a tracked restore only from the currently observed saved execution. */
+        ResumePortableCheckpointRestoreRequest: {
+            checkpointId: string;
+        };
+        /** @description Roll a machine back to one of its checkpoints, keeping its id and name. */
+        RollbackMachineRequest: {
+            /**
+             * @description The checkpoint to return to. It must have been captured from this
+             *     machine. Omitted means the machine's newest available checkpoint.
+             */
+            checkpointId?: string | null;
+        };
+        /**
+         * @description The exact saved execution linked to a machine's current pause operation.
+         *     `paused` does not imply the checkpoint upload is already `available`.
+         */
+        SavedExecutionInfo: {
+            checkpoint?: null | components["schemas"]["PortableCheckpointInfo"];
+            machineId: string;
+            state: string;
+            /** @description Whether ingress may resume this pause automatically; false after a manual pause. */
+            wakeOnRequest: boolean;
         };
         ScaleRequest: {
             /** Format: int32 */
@@ -4031,8 +6690,10 @@ export interface components {
         /** @description Send a prompt to a managed agent session. */
         SendAgentTurnRequest: {
             /**
-             * @description Environment for this turn only — typically the model API key. Never
-             *     stored.
+             * @description Environment for this turn's process. The values reach the machine, so
+             *     a checkpoint taken during or after the turn contains them. To keep a
+             *     model API key out of the machine and its checkpoints, create the session
+             *     with a stored `credential` instead of passing the key here.
              */
             env?: {
                 [key: string]: string;
@@ -4051,17 +6712,98 @@ export interface components {
         SetCredentialRequest: {
             /**
              * @description The environment variable a machine that binds this credential sees —
-             *     holding a placeholder, never the value.
+             *     holding a placeholder, never the value. Optional with `setHeader`, whose
+             *     value needs no placeholder.
              */
-            envVar: string;
-            /** @description The only hosts the value is ever sent to (HTTPS requests only). */
-            hosts: string[];
+            envVar?: string;
+            /**
+             * @description The only hosts the value is ever sent to (HTTPS requests only).
+             *     Required: an empty or missing list is refused with how to set it.
+             */
+            hosts?: string[];
+            /**
+             * @description Set this request header (lowercase) to the value on every HTTPS request
+             *     to the credential's hosts, replacing whatever the machine sent: the value
+             *     is the whole header value, as in `Bearer …` or `Basic …`. The machine
+             *     needs no placeholder and never sees the value.
+             */
+            setHeader?: string | null;
             value: string;
+        };
+        /**
+         * @description The result of storing a credential: the credential, and where its new value
+         *     went among the running machines that bind it.
+         */
+        SetCredentialResponse: components["schemas"]["CredentialInfo"] & {
+            /**
+             * @description Running machines that bind the credential. Stopped machines are not
+             *     listed: every boot hands a machine the current value.
+             */
+            runningMachines: components["schemas"]["CredentialRollout"];
+        };
+        /**
+         * @description Replace a machine's credential bindings. The node fixes a machine's
+         *     bindings when it first boots it, so they change only while the machine has
+         *     no copy on a node: before its first start, or after it lost its node copy,
+         *     and with no paused execution or checkpoint to restore. The next start boots
+         *     with them.
+         */
+        SetMachineCredentialsRequest: {
+            /**
+             * @description Every stored credential the machine binds after this call, by name; an
+             *     empty list removes them all. A name given twice binds once.
+             */
+            credentials: string[];
+        };
+        /**
+         * @description Body of `PUT /v1/machines/{id}/env`: the machine's whole environment,
+         *     replacing what it had.
+         */
+        SetMachineEnvRequest: {
+            /**
+             * @description Every variable the machine's commands start with, by name; an empty
+             *     object removes them all.
+             */
+            env: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description Replace a machine's published ports. A started machine serves new ports at
+         *     once and stops serving removed ones, without a restart.
+         */
+        SetMachinePortsRequest: {
+            /**
+             * @description Every guest port the machine publishes after this call; an empty list
+             *     removes them all. A port kept from before keeps its node host port; any
+             *     `hostPort` given here is ignored.
+             */
+            ports: components["schemas"]["MachinePort"][];
         };
         /** @description Body of `PATCH /v1/org/members/{id}/role`. */
         SetRoleRequest: {
-            /** @description `owner`, `admin` or `member`. */
+            /** @description `owner`, `admin` or `member`; on a sub-organization `admin`, `member` or `downstream`. */
             role: string;
+        };
+        /**
+         * @description Tenant self-service billing settings update (`PATCH /v1/account`). Only the
+         *     present fields change.
+         *     Where an account's machine metrics are pushed (`PUT /v1/account/telemetry`).
+         */
+        SetTelemetryRequest: {
+            /**
+             * @description Headers sent with every export, typically the collector's `Authorization`. At most 16;
+             *     values are stored sealed and never returned.
+             */
+            headers?: {
+                [key: string]: string;
+            };
+            /**
+             * @description The collector's OTLP/HTTP base URL, `http://` or `https://`, with no query. Exports
+             *     are posted to `<otlpEndpoint>/v1/metrics`; a URL already ending in `/v1/metrics` is
+             *     accepted as is. It may not name a loopback, link-local, private or metadata address.
+             */
+            otlpEndpoint: string;
         };
         /**
          * @description First-touch marketing attribution, reported once by the console right after a
@@ -4092,11 +6834,98 @@ export interface components {
         SignupAttributionResponse: {
             recorded: boolean;
         };
+        /** @description What `POST /v1/tenants/{id}/signup-credit/release` granted. */
+        SignupCreditRelease: {
+            /**
+             * Format: int64
+             * @description The held sign-up credit now added to the prepaid balance, in micros ($1 = 1,000,000).
+             */
+            grantedMicros: number;
+            tenantId: string;
+        };
+        /** @description A sub-organization: an organization owned and paid for by the organization that lists it. */
+        SubOrganization: {
+            createdAt: string;
+            /** @description Deleted this period: listed while its spend is in the parent's total. */
+            deleted: boolean;
+            displayName?: string | null;
+            /** @description The slug given at creation. */
+            name: string;
+            /**
+             * Format: int64
+             * @description What it has spent this period, drawn from its parent's balance, in micros.
+             */
+            periodSpendMicros: number;
+            /** @description Its tenant id, which `Smol-Tenant` names to act in it. */
+            tenantId: string;
+        };
+        /**
+         * @description An account's metrics destination and how its last export went
+         *     (`GET /v1/account/telemetry`).
+         */
+        TelemetrySettings: {
+            createdAt: string;
+            /** @description Names of the headers sent with every export. Their values are never returned. */
+            headerNames: string[];
+            /**
+             * Format: int64
+             * @description How often an export is sent, in seconds.
+             */
+            intervalSeconds: number;
+            /** @description Why the last export failed; absent after a success. */
+            lastError?: string | null;
+            /** @description When the collector last accepted an export (RFC 3339); absent until one has. */
+            lastExportAt?: string | null;
+            /** @description The collector's base URL as stored; exports go to `<otlpEndpoint>/v1/metrics`. */
+            otlpEndpoint: string;
+            updatedAt: string;
+        };
+        /**
+         * @description The caller's footprint and how much each running branchable machine can
+         *     still fan out on its node. Branches land on their source's node, so this is
+         *     what sizes a fan-out before it starts.
+         */
+        TenantCapacity: {
+            /** @description Running branchable machines and their nodes' branch headroom. */
+            branchSources: components["schemas"]["BranchSourceCapacity"][];
+            /**
+             * Format: int64
+             * @description Machines the caller has, in any state.
+             */
+            machines: number;
+            /**
+             * Format: int64
+             * @description Machines currently started.
+             */
+            startedMachines: number;
+            /**
+             * Format: int64
+             * @description Memory (MiB) configured across started machines.
+             */
+            startedMemoryMb: number;
+        };
         /**
          * @description A tenant (customer account). Quota override fields are `None` when inherited
          *     from the plan. See docs/product-backend-layer.md.
          */
         TenantInfo: {
+            /**
+             * @description The saved card's funding as Stripe reports it (`credit`, `debit`, `prepaid`
+             *     or `unknown`), or `unread` for a payment method saved without readable card
+             *     details (Link, say); absent for a card saved before this was recorded. A
+             *     prepaid or unread card earns no trust.
+             */
+            cardFunding?: string | null;
+            /**
+             * Format: int64
+             * @description How many other personal accounts, in any status but deleted, saved a card
+             *     this account saved, before or after it, on the single-tenant view when its
+             *     card was recorded. An account that saved the card after another earns no
+             *     sign-up credit and no trust from it.
+             */
+            cardSharedWith?: number | null;
+            /** @description Up to 20 of those accounts' ids, earliest card first. */
+            cardSharedWithTenants?: string[] | null;
             createdAt: string;
             externalBillingId?: string | null;
             id: string;
@@ -4114,9 +6943,27 @@ export interface components {
             /** Format: int32 */
             maxSandboxPools?: number | null;
             name: string;
+            /**
+             * Format: int64
+             * @description Money this account actually paid into its wallet through Stripe (applied
+             *     checkouts and automatic top-ups), in micro-USD. Sign-up and operator credit
+             *     are not in it. Only on `GET /v1/tenants/:id`.
+             */
+            paidTopUpMicros?: number | null;
+            /**
+             * Format: int64
+             * @description How many Stripe wallet payments make up `paidTopUpMicros`.
+             */
+            paidTopUps?: number | null;
             planId?: string | null;
             signupAttribution?: null | components["schemas"]["SignupAttribution"];
             status: string;
+            /**
+             * @description When the account first subscribed to a paid plan, whose monthly fee is
+             *     billed to its card (not counted in `paidTopUpMicros`). `None` when it
+             *     never did or subscribed before this was recorded. Only on `GET /v1/tenants/:id`.
+             */
+            subscribedAt?: string | null;
             updatedAt?: string | null;
         };
         /**
@@ -4144,6 +6991,12 @@ export interface components {
             memoryGbHours: number;
             tenantId: string;
         };
+        /** @description `PATCH /v1/agent-series/{name}`: the switches to change; an absent one keeps its value. */
+        UpdateAgentSeriesRequest: {
+            idlePause?: null | components["schemas"]["AgentIdlePause"];
+            recovery?: null | components["schemas"]["AgentRecovery"];
+            rollout?: null | components["schemas"]["AgentRollout"];
+        };
         /**
          * @description Update opt-in auto-recharge (`POST /v1/billing/auto-recharge`). Omitted
          *     override fields reset to the fleet default (`null`).
@@ -4165,6 +7018,30 @@ export interface components {
              * @description Trigger threshold in micros (`null` → fleet default). Must be `< amount`.
              */
             thresholdMicros?: number | null;
+        };
+        /** @description A change to a filesystem volume's settings. */
+        UpdateFilesystemVolume: {
+            /**
+             * Format: int32
+             * @description Days to keep superseded snapshot references. Zero keeps all references.
+             */
+            retentionDays: number;
+        };
+        /**
+         * @description Change some of a machine's labels, leaving the others as they are. Labels
+         *     are control-plane metadata, so this works in any machine state.
+         */
+        UpdateMachineLabelsRequest: {
+            /**
+             * @description Labels to change: a string value sets or replaces that key, `null`
+             *     removes it (a key the machine does not carry is ignored). Keys left out
+             *     are untouched. The resulting set follows the create rules: at most 32;
+             *     keys 1-63 chars of `[a-z0-9]([a-z0-9._/-]*[a-z0-9])?`, values up to 255
+             *     chars.
+             */
+            labels: {
+                [key: string]: string | null;
+            };
         };
         /**
          * @description `PATCH /v1/plans/{id}`: change a plan's limits in place. Every field is
@@ -4260,6 +7137,11 @@ export interface components {
             durability: string;
             groupInstanceId?: string | null;
             id: string;
+            /**
+             * @description The machine whose own disk this volume is: made with the machine, resized
+             *     through it and deleted with it. Left out for a volume created by name.
+             */
+            machineId?: string | null;
             name: string;
             /**
              * @description The node whose disk holds the volume. Empty for a volume kept in the
@@ -4277,8 +7159,8 @@ export interface components {
             sizeGb?: number;
         };
         /**
-         * @description One band of the graduated (tax-bracket-style) volume discount: only spend
-         *     *within* the band is discounted at `discount_bps`.
+         * @description One band of the former graduated volume discount. No bands are published now;
+         *     the type stays so existing clients parse `volumeTiers`.
          */
         VolumeTier: {
             /**
@@ -4292,17 +7174,15 @@ export interface components {
              */
             upToMicros?: number | null;
         };
-        /** @description The authenticated login to allow on a personal account. */
-        FilesystemBrowserLogin: {
-            subject: string;
-        };
-        /** @description A change to a filesystem volume's settings. */
-        UpdateFilesystemVolume: {
+        /** @description A one-time stand-in for the caller's credential on a WebSocket upgrade. */
+        WsTicketResponse: {
             /**
-             * Format: int32
-             * @description Days to keep superseded snapshot references. Zero keeps all references.
+             * Format: int64
+             * @description Seconds until the ticket lapses unused.
              */
-            retentionDays: number;
+            expiresInSeconds: number;
+            /** @description Pass as the `ws_ticket` query parameter on the upgrade. Opens one socket. */
+            ticket: string;
         };
     };
     responses: never;
@@ -4457,7 +7337,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4477,6 +7357,78 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    account_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is closed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not a user login, or the account is suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account still holds something; the detail says what */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The payment provider did not answer; nothing was closed */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4546,6 +7498,78 @@ export interface operations {
             };
         };
     };
+    filesystem_browser_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Browser available */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Login required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Browser access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Filesystems unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Account settings unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     account_plan_change: {
         parameters: {
             query?: never;
@@ -4586,7 +7610,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4595,7 +7619,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Current usage exceeds the target plan's limits, or this account's plan is already changing */
+            /** @description Current usage exceeds the target plan's limits, this account's plan is already changing, or the account has sub-organizations and the target plan does not allow them */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4671,7 +7695,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4754,8 +7778,925 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description A limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is a sub-organization */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    account_telemetry_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The destination and the last export's outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetrySettings"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No destination is set */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    account_telemetry_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTelemetryRequest"];
+            };
+        };
+        responses: {
+            /** @description The destination as stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetrySettings"];
+                };
+            };
+            /** @description The endpoint is not an http(s) URL, names an internal address or does not resolve, or a header is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    account_telemetry_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_series_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agent series */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSeriesInfo"][];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Key lacks the required scope */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_series_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAgentSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description Series defined */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSeriesInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or is limited (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The named project does not exist (code project_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A series with that name exists, or the project was deleted meanwhile (code project_gone) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid name, or a credential the account does not have */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_series_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Series name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSeriesInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_series_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Series name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Series deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or is limited (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A session started from the series still exists, or a build runs */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_series_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Series name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAgentSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description The series with its switches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSeriesInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A value outside its range or closed set; the detail names the field */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_version_promote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Series name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoteAgentVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description The version now current */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The version is not ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_version_list: {
+        parameters: {
+            query?: {
+                /** @description Last version number from the previous page */
+                after?: number;
+                /** @description Page size, 1-100 (default 20) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Series name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the series' versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionListPage"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_version_publish: {
+        parameters: {
+            query?: {
+                /** @description Make it current once ready (default true) */
+                promote?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Series name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentVersionSpec"];
+            };
+        };
+        responses: {
+            /** @description Version recorded; it builds in the background (status `building`, then `ready` or `failed`) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Another version was published at the same moment */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The spec breaks a limit, the series holds no credential the harness reads, or `fromMachine` names a machine the series cannot keep */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Series name */
+                name: string;
+                /** @description Version number */
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4790,6 +8731,10 @@ export interface operations {
                 after?: string;
                 /** @description Page size, 1-100 (default 20) */
                 limit?: number;
+                /** @description Only those in this project id, or `none` for those under the organization */
+                project?: string;
+                /** @description Only the sessions of the series with this name */
+                series?: string;
             };
             header?: never;
             path?: never;
@@ -4817,6 +8762,15 @@ export interface operations {
             };
             /** @description Key lacks the required scope */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No series with that name within the caller's reach */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4875,7 +8829,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope; or a credential reaching single machines only, or a limited credential naming a credential or an image from the account's own registry, or starting a series session without an agent scope (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4884,8 +8847,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A session with that name exists */
+            /** @description The named project does not exist, or a limited credential does not reach it (code project_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A session with that name exists, the series has no current version or the one named is past its grace, or the project it lands in was deleted meanwhile (code project_gone) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A name or setting is out of range, or the harness lacks one it needs */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4954,6 +8935,15 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A view token's session is being recovered; retry shortly */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5081,7 +9071,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope; or a limited credential that is not the series' run key (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5100,6 +9099,254 @@ export interface operations {
                 };
             };
             /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_desktop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WebSocket upgrade; binary frames carry RFB 3.8, security type none */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The key lacks the scope, or the token was not minted with `desktop` or `control` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The session has no desktop, is changing machines, or its machine is not running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited, or the agent has as many terminals and desktops open as a token may add to */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The desktop could not be started in the machine */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_detach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The detached record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or is limited (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not ready, busy, already detached, or its machine is gone */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_events: {
+        parameters: {
+            query?: {
+                /** @description Resume after the frame with this `id`: the last `event` or `done` frame seen */
+                after?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Session name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description text/event-stream: `session` with the session whenever it changes, `event` with `{turn, seq, event}` per agent event, and `done` with each finished turn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A view token's session is being recovered; retry shortly */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited, or the account has as many session streams open as it may; retry shortly */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5153,6 +9400,88 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope; or a limited credential that is not the series' run key (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_logs: {
+        parameters: {
+            query?: {
+                /** @description Keep the stream open and send new output as it is produced. Default false. */
+                follow?: boolean;
+                /** @description Limit the initial backlog to the last N lines. */
+                tail?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Session name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Console log stream (server-sent events) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Key lacks the required scope */
             403: {
                 headers: {
@@ -5164,6 +9493,92 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The session has no machine */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_machine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session's machine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentMachineDetail"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The session has no machine */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5219,6 +9634,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Key lacks the required scope */
             403: {
                 headers: {
@@ -5230,6 +9654,15 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The session is not ready or its machine cannot be paused now */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5285,6 +9718,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Key lacks the required scope */
             403: {
                 headers: {
@@ -5296,6 +9738,15 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The session is not ready or its machine cannot be resumed now */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5357,7 +9808,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope; or a limited credential that is not the series' run key (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5386,6 +9846,108 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_terminal: {
+        parameters: {
+            query?: {
+                /** @description Program to run, a single path with no arguments (default: `/bin/sh`). `command` is accepted as an alias. */
+                cmd?: string;
+                /** @description Initial terminal width in columns */
+                cols?: number;
+                /** @description Initial terminal height in rows */
+                rows?: number;
+                /** @description API key or control token, for clients that cannot set an Authorization header on a WebSocket, such as browsers */
+                access_token?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Session name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switching to a terminal WebSocket with the frames of `/v1/machines/{id}/exec/interactive`. It closes within seconds of its credential expiring or being revoked. */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid credentials */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or the token was minted without `control` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The agent's machine is being set up, replaced or put away, or is stopped and the caller is a token, which starts none */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited, or the machine already has as many sessions open as a token may add a terminal to */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine's terminal could not be reached */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5432,6 +9994,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Key lacks the required scope */
             403: {
                 headers: {
@@ -5450,8 +10021,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A turn is already running, or the session is not ready */
+            /** @description A turn is already running, or the session is not ready; its machine deleted fails it, and one in error under `auto` recovery too. The body adds the session's `reason` (also its `code`), `message` and `next`, the calls it takes now */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The prompt or its environment is out of range, the session has had its 100 turns, the model key is missing or set by the series, or the machine finds no room to start */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5607,7 +10187,184 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description A view token's session is being recovered; retry shortly */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session's machine, usage and turn costs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentMachineDetail"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The session has no machine */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agent_view_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** @description Optional; `ttlSeconds` from 60 to 86400, and `control: true` to also open the agent's terminal, which takes `machine:exec`, or `agent:write` for the agent's series, on an API key to mint */
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["CreateAgentViewTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description View token minted; the token is in this response and nowhere else */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentViewToken"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is on the Standard plan, which has no managed agents */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `ttlSeconds` out of range */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited, or the account already holds 1000 unexpired view tokens */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5723,7 +10480,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Minting keys needs members:write, which an owner or an admin holds; or a scope the caller does not hold, or one no key may carry (anything under members:, billing: or key:, and admin or *), named in the message. */
+            /** @description Minting keys needs members:write, which an owner or an admin holds; or a scope the caller does not hold, or one no key may carry (anything under members:, billing: or key:, and admin or *), named in the message; or a reach naming something the key's limited holder does not reach; or `project:write` on a limited key (code limited_credential). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5732,7 +10489,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description On an organization, personId is missing or does not name a member of it; on a personal account, personId names someone other than the caller. */
+            /** @description On an organization, personId does not name a member of it, or is missing and the account is not the caller's own; on a sub-organization, it names neither a person on it, an owner or admin of its parent, nor the sub-organization itself; on a personal account, personId names someone other than the caller; or the key would hold no scope (scopes left out or empty, with nothing a key may carry to inherit), and the message names the valid scopes; or a reach naming a project or machine not in this organization or more than 500 of them, or an unlimited reach naming some; or a series scope beside another scope, with a reach, or for a series not on this account. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5789,7 +10546,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Revoking keys needs members:write, which an owner or an admin holds; on an organization a key with nobody behind it revokes nothing. */
+            /** @description Revoking keys needs members:write, which an owner or an admin holds. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5800,6 +10557,213 @@ export interface operations {
             };
             /** @description No such key on this account */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    apikey_reach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description API key id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReachSpec"];
+            };
+        };
+        responses: {
+            /** @description The key's reach is replaced. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Editing reach needs members:write and a user login; or the reach names something the key's limited holder does not reach; or a limit on a key holding `project:write` (code limited_credential). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such key on this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A project or machine not in this organization, more than 500 of them, or an unlimited reach naming some; or the key is a series key, whose series sets its reach */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out; this login's tokens are refused from now on */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is an API key, which is revoked by deleting it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing, invalid, or already signed-out token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller may not act in the account it named */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_ws_ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A ticket for one WebSocket upgrade */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WsTicketResponse"];
+                };
+            };
+            /** @description The credential was not sent in the Authorization header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller may not act in the account it named */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5854,7 +10818,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5914,7 +10878,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5970,7 +10934,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6017,6 +10981,87 @@ export interface operations {
             };
         };
     };
+    billing_card_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No card is on file any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Card payments are not enabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The card pays for a plan, or an account that has not paid has machines running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The payment provider did not answer; the card is unchanged */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     billing_checkout_session: {
         parameters: {
             query?: never;
@@ -6042,7 +11087,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6080,13 +11125,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Per-tenant metered usage + cost for the period */
+            /** @description Per-tenant metered usage + cost for the period; a sub-organization's row owes nothing, its spend being in its parent's */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMeter"][];
+                };
+            };
+            /** @description `from` or `to` is not an RFC 3339 time */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Missing or invalid API key */
@@ -6152,7 +11206,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6217,7 +11271,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6286,7 +11340,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6363,7 +11417,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6429,7 +11483,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6467,6 +11521,313 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    capacity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's footprint and branch headroom */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantCapacity"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    checkpoint_list_all: {
+        parameters: {
+            query?: {
+                /** @description Only those in this project id, or `none` for those under the organization */
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portable checkpoints */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortableCheckpointInfo"][];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    portable_checkpoint_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCheckpointUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload URLs for each part */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointUpload"];
+                };
+            };
+            /** @description Key is not tenant-scoped */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or a credential reaching single machines only (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The named project does not exist, or a limited credential does not reach it (code project_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The project it lands in was deleted meanwhile (code project_gone) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Size out of range */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Checkpoint storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    portable_checkpoint_check_format: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckCheckpointFormatRequest"];
+            };
+        };
+        responses: {
+            /** @description A ready worker reports format support */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointFormatSupport"];
+                };
+            };
+            /** @description Key is not tenant-scoped */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks machine:create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid reader requirements */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No compatible worker or preflight unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6619,6 +11980,92 @@ export interface operations {
             };
         };
     };
+    portable_checkpoint_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Portable checkpoint id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checkpoint ready to restore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortableCheckpointInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Checkpoint is not an upload in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Upload incomplete or not a restorable checkpoint */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     portable_checkpoint_download: {
         parameters: {
             query?: never;
@@ -6665,7 +12112,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Checkpoint is not available */
+            /** @description Checkpoint is not available, or holds only changes since an earlier one */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6728,7 +12175,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential would bind a credential, name a cache disk, or copy a cache disk or a volume, other than its machine's own disk, that its source held (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6746,8 +12193,686 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Checkpoint is not available */
+            /** @description Checkpoint is not available, the name or recovery key is already used, or the checkpoint's project was deleted meanwhile (code project_gone) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A requested field is invalid, or asks for ports or credentials the checkpoint does not hold */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    portable_checkpoint_restore_receipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Portable checkpoint id */
+                id: string;
+                /** @description Recovery key supplied on restore */
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed restore receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortableCheckpointRestoreInfo"];
+                };
+            };
+            /** @description Invalid recovery key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks machine:read scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No committed receipt in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    portable_checkpoint_execution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Observed guest execution */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortableCheckpointExecutionInfo"];
+                };
+            };
+            /** @description Invalid recovery key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing read or exec scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No committed restore or machine in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Machine not running or changed during observation */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Guest observation failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    portable_checkpoint_restore_resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumePortableCheckpointRestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Resumed saved execution */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing create scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No committed restore or machine */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Saved execution changed or cannot be resumed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Checkpoint cannot be restored */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Runtime resume failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    portable_checkpoint_restore_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Portable checkpoint id */
+                id: string;
+                /** @description Recovery key supplied on restore */
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored machine started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description Invalid recovery key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks machine:create scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No committed restore or machine in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Restore cannot be claimed without a fresh boot or exceeding concurrency */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Checkpoint is corrupt or cannot be restored */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Runtime restore failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No available node */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ci_installation_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installations linked to this account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiInstallationList"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in to an account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ci_installation_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description GitHub App installation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Linked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiInstallation"];
+                };
+            };
+            /** @description Not an installation id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not an owner, or GitHub did not confirm the caller may configure the installation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description smol ci is not enabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ci_installation_unlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description GitHub App installation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not an owner of this account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not linked to this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ci_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The installation linked, or the installations to choose from */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiLinkResult"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not an owner, or GitHub did not accept the code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description smol ci is not enabled */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6802,7 +12927,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6847,13 +12972,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Stored; machines bound to it use the new value from their next boot */
+            /** @description Stored. Stopped machines bound to it use the new value from their next boot; `runningMachines` lists the running ones that use it from their next request (`live`) and the ones that use it only from their next start (`nextStart`), with the reason */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CredentialInfo"];
+                    "application/json": components["schemas"]["SetCredentialResponse"];
                 };
             };
             /** @description Invalid name, variable, hosts or value */
@@ -6874,7 +12999,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6940,7 +13065,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6969,6 +13094,541 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    filesystem_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registered filesystems */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesystemVolume"][];
+                };
+            };
+            /** @description Missing or invalid credentials */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing permission; or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Filesystems disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    filesystem_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFilesystemVolume"];
+            };
+        };
+        responses: {
+            /** @description Volume created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid filesystem name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid credentials */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing permission; or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Filesystems disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Volume already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    filesystem_delete: {
+        parameters: {
+            query?: {
+                /** @description Also remove a filesystem with an active writer */
+                force?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Volume name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deletion accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid credentials */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Volume not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Volume busy or changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    filesystem_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Volume name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFilesystemVolume"];
+            };
+        };
+        responses: {
+            /** @description Updated filesystem */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesystemVolume"];
+                };
+            };
+            /** @description Invalid window */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid credentials */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Volume not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Volume changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    filesystem_access: {
+        parameters: {
+            query: {
+                /** @description Use protocol 2 for fenced mounts */
+                protocol: number;
+                /** @description Request read-only access */
+                reader?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Volume name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Temporary access */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesystemGrant"];
+                };
+            };
+            /** @description Missing or invalid credentials */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing permission; or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Volume unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    filesystem_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Volume name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilesystemSession"];
+            };
+        };
+        responses: {
+            /** @description Current mount state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesystemState"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid credentials */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing permission; or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Volume unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Writer or revision changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7065,7 +13725,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7190,7 +13850,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7240,12 +13900,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Streamed log lines (text/event-stream) */
+            /** @description Recent log lines of one running instance */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/plain": string;
+                };
             };
             /** @description Missing or invalid API key */
             401: {
@@ -7256,7 +13918,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7324,7 +13986,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7392,7 +14054,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7464,7 +14126,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7507,6 +14169,10 @@ export interface operations {
             query?: {
                 /** @description Only machines carrying this label, as `key=value`. Repeat to require several labels (all must match). */
                 label?: string[];
+                /** @description Only the machine with exactly this name. Names are unique among a tenant's live machines, so the result has at most one entry; combines with `label`. */
+                name?: string;
+                /** @description Only those in this project id, or `none` for those under the organization */
+                project?: string;
             };
             header?: never;
             path?: never;
@@ -7583,13 +14249,22 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Machine created */
+            /** @description Machine created (stopped, or started with `start: true`) */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description With `start: true`: the image has no command to run and the create gave none */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Missing or invalid API key */
@@ -7601,7 +14276,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential names a volume, cache disk, credentials, an image from the account's own registry, or `public` (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7610,7 +14285,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Name already exists */
+            /** @description The named project does not exist, or a limited credential does not reach it (code project_not_found), or, with `start: true`, the image, tag or artifact does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Name already exists; the project it lands in was deleted meanwhile (code project_gone); or, with `start: true`, the machine was being deleted or started by another request */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7619,7 +14303,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Quota exceeded, invalid labels, or nestedVirt requested where the platform does not offer it (code nested_virt_unavailable) */
+            /** @description Quota exceeded, invalid labels, nestedVirt requested where the platform does not offer it (code nested_virt_unavailable), or, with `start: true`, a start the account may not make now (such as the concurrency limit) or an image it cannot pull; the created machine is deleted; or no project named by a credential reaching several (code project_required) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7639,6 +14323,33 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description With `start: true`: the machine's node failed the start */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description With `start: true`: no worker could start the machine right now; the created machine is deleted and the create can be retried */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description With `start: true`: the start did not finish in time */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7718,7 +14429,10 @@ export interface operations {
     };
     machine_delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Answer 200 with the machine's settled usage and cost this billing period instead of 204 */
+                includeUsage?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Machine id */
@@ -7728,6 +14442,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description With `includeUsage=true`: deleted, with its settled usage and cost */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineUsageResponse"];
+                };
+            };
             /** @description Deleted */
             204: {
                 headers: {
@@ -7744,7 +14467,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential asks for `includeUsage` (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7816,7 +14539,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential would copy a machine holding a volume or cache disk, or open to any login (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7845,6 +14568,15 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The source's node cannot hold the branch: `code` is `insufficient_capacity`, with `node.requiredMib` and `node.headroomMib` when memory is short, `childrenFit` (also in `detail` as "N children fit") when the children would take the node's busy CPUs past its ceiling, and `retryAfterSeconds` (also sent as `Retry-After`) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7888,7 +14620,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential would copy a machine holding a volume or cache disk, or open to any login (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7917,6 +14649,15 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The source's node cannot hold the branch: `code` is `insufficient_capacity`, with `node.requiredMib` and `node.headroomMib` when memory is short, `childrenFit` (also in `detail` as "N children fit") when the children would take the node's busy CPUs past its ceiling, and `retryAfterSeconds` (also sent as `Retry-After`) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7965,7 +14706,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8094,6 +14835,8 @@ export interface operations {
             query?: {
                 /** @description Defaults to true. False accepts a background capture; poll checkpoint status before restore. */
                 wait?: boolean;
+                /** @description Defaults to true. A repeat capture stores only the changes since the machine's last checkpoint; false stores a full checkpoint, the only kind that downloads as one file. */
+                incremental?: boolean;
             };
             header?: never;
             path: {
@@ -8149,7 +14892,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Machine is not ready for capture */
+            /** @description Machine is not ready for capture. Code `machine_not_running`: the machine is stopped, or its VM stopped on its host without a stop request, which also moves the machine to `stopped` (start it, then retry; retrying without a start fails the same way). Code `machine_paused`: its execution is saved; resume it first */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8169,6 +14912,15 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Code `machine_paused`: its host paused the machine to relieve memory pressure and resumes it automatically; retry after the Retry-After header */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8260,7 +15012,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description Optional; `ttlSeconds` from 60 to 86400 */
+        /** @description Optional; `ttlSeconds` from 60 to 86400, `port` for a single published guest port, and `includeDescendants: false` for this machine only */
         requestBody?: {
             content: {
                 "application/json": null | components["schemas"]["CreateConnectTokenRequest"];
@@ -8767,6 +15519,290 @@ export interface operations {
             };
         };
     };
+    machine_set_credentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMachineCredentialsRequest"];
+            };
+        };
+        responses: {
+            /** @description Bindings set; they take effect at the machine's next start */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description Malformed request body, or a key with no account */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or a provider key; or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine has a copy on a node (it is running, paused, or stopped after booting), restores a checkpoint at its next start, or changed meanwhile; its bindings are kept */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An unknown credential, or credentials on a machine without a network */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_deletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Deleted machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backing execution deletion status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineDeletionInfo"];
+                };
+            };
+            /** @description Missing authentication */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Requires machine:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Deleted machine record not found in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Machine is not deleted or its placement changed during confirmation */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Backing VM absence cannot be confirmed; retry when its node is reachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_env: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMachineEnvRequest"];
+            };
+        };
+        responses: {
+            /** @description The machine with its new environment (values redacted) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description An invalid variable name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine is starting, stopping, paused or a frozen branch base */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine's node refused the change */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     machine_events: {
         parameters: {
             query?: never;
@@ -8837,7 +15873,10 @@ export interface operations {
     };
     machine_exec: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which output fields a buffered result fills: `text` (`stdout`, `stderr`), `b64` (`stdoutB64`, `stderrB64`) or `both` (default); the others come back empty */
+                output?: string;
+            };
             header?: never;
             path: {
                 /** @description Machine id */
@@ -8888,6 +15927,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The machine cannot run the command in its current state. Code `machine_not_running`: its VM stopped on its host without a stop request (start it, then retry). Code `machine_paused`: its execution is saved; resume it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Rate limited; retry after the Retry-After header */
             429: {
                 headers: {
@@ -8899,6 +15947,15 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Code `machine_interrupted`: the machine stopped under the command, which may have partly run; retrying runs it again. Code `machine_paused`: its host paused it to relieve memory pressure and resumes it automatically; retry after the Retry-After header */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9066,6 +16123,558 @@ export interface operations {
             };
         };
     };
+    machine_exec_resumable_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumable execs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_exec_resumable_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumableExecRequest"];
+            };
+        };
+        responses: {
+            /** @description Started earlier by a request with this execId */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumableExec"];
+                };
+            };
+            /** @description Started */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumableExec"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The execId names a different command, or one already collected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine's node has no resumable execs; use exec */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_exec_resumable_read: {
+        parameters: {
+            query?: {
+                /** @description Read after this offset (the last answer's `next`) */
+                after?: number;
+                /** @description Seconds to wait for output, at most 25 */
+                wait?: number;
+                /** @description Most output bytes in the answer */
+                max?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+                /** @description Exec id */
+                exec_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Output and state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumableExec"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This control is restarting; read again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_exec_resumable_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+                /** @description Exec id */
+                exec_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_exec_resumable_attach: {
+        parameters: {
+            query?: {
+                /** @description Resume output after this offset */
+                after?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+                /** @description Exec id */
+                exec_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switching to the WebSocket protocol */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_exec_resumable_resize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+                /** @description Exec id */
+                exec_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecResizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Resized */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The exec has no terminal, or it ended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_exec_resumable_stdin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+                /** @description Exec id */
+                exec_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumableExecStdin"];
+            };
+        };
+        responses: {
+            /** @description The last frame applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Stdin is closed, or the exec takes none */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The frame is larger than the session's maxStdinFrame */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     machine_export: {
         parameters: {
             query?: never;
@@ -9094,7 +16703,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9182,6 +16791,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The path is a kernel interface (`/proc`, `/sys`, `/dev`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Rate limited; retry after the Retry-After header */
             429: {
                 headers: {
@@ -9204,7 +16822,14 @@ export interface operations {
     };
     machine_file_upload: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Permission bits in octal, such as `0644` or `755` */
+                mode?: string;
+                /** @description Owner uid inside the machine */
+                uid?: number;
+                /** @description Owner gid inside the machine */
+                gid?: number;
+            };
             header?: never;
             path: {
                 /** @description Machine id */
@@ -9221,11 +16846,20 @@ export interface operations {
         };
         responses: {
             /** @description File uploaded */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Empty path, `..` in it, or a mode that is not octal permission bits */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description Missing or invalid API key */
             401: {
@@ -9247,6 +16881,33 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine's host cannot set `mode`, `uid` or `gid` yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description File exceeds the upload limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The path is a kernel interface (`/proc`, `/sys`, `/dev`) or a file the node manages; the message names the reason */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9308,7 +16969,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope; or a limited credential would copy a machine holding a volume or cache disk, or open to any login (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9380,6 +17041,74 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Key lacks the required scope; or a limited credential would copy a machine holding a volume or cache disk, or open to any login (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_job_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineJobList"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Key lacks the required scope */
             403: {
                 headers: {
@@ -9391,6 +17120,530 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_job_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineJobRequest"];
+            };
+        };
+        responses: {
+            /** @description The job is running */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineJob"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The job could not start in this machine, for the reason given (e.g. a missing working directory); it is recorded as `lost` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Retryable: the machine was unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_job_get: {
+        parameters: {
+            query?: {
+                /** @description Seconds to hold the request for the job to stop running (default 0, at most 30; larger values are treated as 30) */
+                wait?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+                /** @description Job id */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineJob"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited, or too many waiting requests on this machine, its node or this account; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Retryable: the machine was unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_job_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+                /** @description Job id */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job, as it stands after the signal */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineJob"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Retryable: the machine was unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_job_output: {
+        parameters: {
+            query?: {
+                /** @description `stdout` (default) or `stderr` */
+                stream?: string;
+                /** @description Byte offset to start at (default 0) */
+                offset?: number;
+                /** @description Most bytes to return (default 262144, at most 1048576) */
+                limit?: number;
+                /** @description Seconds to hold the request for output past `offset` or the job's end (default 0, at most 30; larger values are treated as 30) */
+                wait?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+                /** @description Job id */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Output slice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineJobOutput"];
+                };
+            };
+            /** @description Unknown stream */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found, or the output is gone from the machine */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited, or too many waiting requests on this machine, its node or this account; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Retryable: the machine was unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_keepalive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Idle clock reset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineKeepaliveResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Machine is not started */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_update_labels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMachineLabelsRequest"];
+            };
+        };
+        responses: {
+            /** @description Labels changed; the machine with its resulting labels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description Malformed request body, or a label containing a NUL character */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine's labels kept changing under concurrent updates; retry */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid label key or value, or more than 32 labels after the change */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9559,6 +17812,277 @@ export interface operations {
             };
         };
     };
+    machine_metrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The machine's resource use now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineMetricsResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine's node could not be read */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine's node did not answer in time */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_set_network: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineNetwork"];
+            };
+        };
+        responses: {
+            /** @description Network set */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description Invalid policy: an empty allow list, or a malformed CIDR or host */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine is not started or stopped, is a frozen branch base, needs to be stopped for this change, or its network changed meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Turning networking off on a machine that has run, or on one that binds credentials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine's node could not be reached or refused the change */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_saved_execution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved execution status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedExecutionInfo"];
+                };
+            };
+            /** @description Missing authentication */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Requires machine:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Machine not found in this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Saved execution unavailable or machine changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     machine_pause: {
         parameters: {
             query?: never;
@@ -9636,6 +18160,325 @@ export interface operations {
             };
         };
     };
+    machine_port_links: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Empty for the machine's own links; `ttlSeconds` (and `port`) for expiring ones */
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["CreatePortLinksRequest"];
+            };
+        };
+        responses: {
+            /** @description The machine's port links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortLinksResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This control plane serves no apps domain */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_port_links_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Port links revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_set_ports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMachinePortsRequest"];
+            };
+        };
+        responses: {
+            /** @description Ports set */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope, or a limited credential would open another port on a machine open to any login, by link or on a custom domain (code limited_credential) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine is not started or stopped, is a frozen branch base, or its ports changed meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid ports, or no free host port on the machine's node */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_set_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveMachineRequest"];
+            };
+        };
+        responses: {
+            /** @description Machine moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Machine or project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine moved or was deleted meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     machine_resize: {
         parameters: {
             query?: never;
@@ -9652,7 +18495,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Machine resized */
+            /** @description Machine resized, or for a stopped or paused machine the size recorded for its next start or resume */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9679,7 +18522,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope, or the size exceeds the plan */
+            /** @description Key lacks the required scope */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9697,8 +18540,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Machine is not running, or its node has no room for the new size */
+            /** @description Machine is not started, stopped or paused, is a frozen branch base, changed meanwhile, or its node has no room for the new size */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The size exceeds the plan's per-machine limits */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9728,7 +18580,14 @@ export interface operations {
     };
     machine_resume: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Boot as a live-RAM branch source, which `POST /v1/machines/{id}/branches` needs. A machine created branchable is one already */
+                branchable?: boolean;
+                /** @description Answer 202 at once and boot in the background; poll `GET /v1/machines/{id}` until the state is `started` or `error` */
+                detach?: boolean;
+                /** @description Before answering 200, wait (bounded) until the machine's published port accepts a connection, or with no published port until its guest agent answers */
+                waitReady?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Machine id */
@@ -9740,6 +18599,15 @@ export interface operations {
         responses: {
             /** @description Saved execution resumed */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description With `detach=true`: resume accepted, the machine is booting */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9794,6 +18662,96 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    machine_rollback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Machine id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollbackMachineRequest"];
+            };
+        };
+        responses: {
+            /** @description Machine started from the checkpoint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No usable checkpoint, the machine is busy, or it has live branches */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The old machine could not be torn down or the checkpoint could not be restored */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10085,141 +19043,16 @@ export interface operations {
             };
         };
     };
-    machine_snapshot_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Machine id */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Durability snapshot started */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid API key */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Key lacks the required scope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited; retry after the Retry-After header */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    machine_snapshot_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Machine id */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List durability snapshots */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid API key */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Key lacks the required scope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited; retry after the Retry-After header */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     machine_start: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Boot as a live-RAM branch source, which `POST /v1/machines/{id}/branches` needs. A machine created branchable is one already */
+                branchable?: boolean;
+                /** @description Answer 202 at once and boot in the background; poll `GET /v1/machines/{id}` until the state is `started` or `error` */
+                detach?: boolean;
+                /** @description Before answering 200, wait (bounded) until the machine's published port accepts a connection, or with no published port until its guest agent answers */
+                waitReady?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Machine id */
@@ -10231,6 +19064,15 @@ export interface operations {
         responses: {
             /** @description Started */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineInfo"];
+                };
+            };
+            /** @description With `detach=true`: start accepted, the machine is booting */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10326,6 +19168,15 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The machine has saved execution, a branch of it is being taken, or its node refused the stop (a source frozen as a branch base with live branches); the error says which */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10460,7 +19311,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10636,7 +19487,10 @@ export interface operations {
     };
     node_cordon: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `refuse` (default): branches of the machines already on the node are refused too. `allow`: they keep branching and only new machines stay off. A node already cordoned keeps the cordon it has; the response's `branches` names it */
+                branches?: string;
+            };
             header?: never;
             path: {
                 /** @description Node id */
@@ -10652,6 +19506,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description `branches` is neither `refuse` nor `allow` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description Missing or invalid API key */
             401: {
@@ -11207,7 +20070,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The organization still owns a machine, a volume, a pool, a checkpoint or a snapshot, holds credit on its balance, or owes for the period, each named in the message */
+            /** @description The organization still owns a machine, a volume, a pool, a checkpoint, a snapshot, a cache disk, a group or a sub-organization, holds credit on its balance, owes for the period, or has sub-organization billing pending, each named in the message */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11497,7 +20360,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Joined, answering the membership as the switcher lists it; name the invitation by the link's token or the pending list's id, and its address must match the login's verified one. */
+            /** @description Joined, answering the membership as the switcher lists it; name the invitation by the link's token or the pending list's id, and its address must be one the person verified. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11589,7 +20452,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every invitation waiting on the login's verified address, oldest first, each naming its organization; no Smol-Tenant header or members scope is needed. */
+            /** @description Every invitation waiting on the person's verified addresses, oldest first, each naming its organization; no Smol-Tenant header or members scope is needed. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11880,7 +20743,7 @@ export interface operations {
                     "application/json": components["schemas"]["InviteResult"];
                 };
             };
-            /** @description Not an email address, or a role other than owner, admin or member */
+            /** @description Not an email address, or a role the account does not grant: owner on a sub-organization, downstream anywhere else */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11925,7 +20788,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description An individual account, not an organization */
+            /** @description An individual account, not an organization; an owner or admin invitation with a limited reach; or a reach naming a project or machine not in this organization or more than 500 of them, or an unlimited reach naming some */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -12040,6 +20903,85 @@ export interface operations {
             };
         };
     };
+    org_member_reach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The member's account id, as the roster reports it in userId */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReachSpec"];
+            };
+        };
+        responses: {
+            /** @description The person's reach is replaced. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Limiting a member is an owner or admin action, or the caller is an API key */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description That person is not on this organization */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An individual account; an owner, admin or provider, who is never limited; a project or machine not in this organization; or more than 500 of them, or an unlimited reach naming some */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     org_member_role: {
         parameters: {
             query?: never;
@@ -12063,7 +21005,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A role other than owner, admin or member */
+            /** @description A role the account does not grant: owner on a sub-organization, downstream anywhere else */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12166,6 +21108,269 @@ export interface operations {
             };
             /** @description The caller authenticated with an API key rather than a user login */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    org_sub_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its sub-organizations, each with its period spend in micros, drawn from this organization's balance; one deleted this period is listed, marked deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubOrganization"][];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request acts in a sub-organization */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An individual account, not an organization */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    org_sub_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrgRequest"];
+            };
+        };
+        responses: {
+            /** @description Sub-organization created with the slug given, which carries nothing of the parent's. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubOrganization"];
+                };
+            };
+            /** @description Slug outside the allowed shape, or display name outside 1 to 100 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization has no payment method or no credit */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An API key, a role other than owner or admin, or a plan without sub-organizations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request acts in a sub-organization */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description That identifier is already taken, the organization is scheduled to move to a plan without sub-organizations at its period's end, or it stopped being active or moved to such a plan while it was being created */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An individual account, not an organization */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    org_sub_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sub-organization's tenant id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sub-organization deleted with its keys, roster, invitations, registry entries, custom domains, registry credentials, sealed credentials and leases; the account is marked deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Only an owner of the parent can delete it, or the caller is an API key */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No live sub-organization with that id belongs to this organization, or the request acts in a sub-organization */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description It still owns a machine, a volume, a pool, a checkpoint, a snapshot, a cache disk or a group, each named in the message, or this organization's balance has run out */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An individual account, not an organization */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12397,6 +21602,323 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicPricing"];
+                };
+            };
+        };
+    };
+    project_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Projects */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectInfo"][];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    project_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Project created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectInfo"];
+                };
+            };
+            /** @description Invalid name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A project with this name exists (code project_name_taken) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account holds 500 projects, or the name is `none` or has a project id's shape */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    project_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A live machine is in it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    project_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Project renamed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectInfo"];
+                };
+            };
+            /** @description Invalid name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A project with this name exists (code project_name_taken) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The name is `none` or has a project id's shape */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -12677,6 +22199,253 @@ export interface operations {
             };
         };
     };
+    tenant_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed, or already closed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account still holds something; the detail says what */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The payment provider did not answer; nothing was closed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tenant_filesystem_browser_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personal tenant id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilesystemBrowserLogin"];
+            };
+        };
+        responses: {
+            /** @description Browser enabled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Login does not match */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tenant not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Account settings unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tenant_filesystem_browser_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personal tenant id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Browser disabled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Admin scope required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tenant not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Account settings unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     tenant_reactivate: {
         parameters: {
             query?: never;
@@ -12716,6 +22485,83 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited; retry after the Retry-After header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tenant_signup_credit_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Released */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupCreditRelease"];
+                };
+            };
+            /** @description Missing or invalid API key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Key lacks the required scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The tenant holds no sign-up credit */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12985,7 +22831,12 @@ export interface operations {
     };
     usage_query: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Window start, an RFC 3339 time such as `2026-12-01T00:00:00Z`; defaults to the start of the current billing period. Bounds `totalUptimeSeconds` and `machineCount`; the consumed dimensions always cover the current period */
+                from?: string;
+                /** @description Window end, exclusive, an RFC 3339 time; defaults to now */
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13010,7 +22861,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope */
+            /** @description Key lacks the required scope, or a limited credential (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13030,908 +22881,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    filesystem_browser_access: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Browser available */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Login required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Browser access denied */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Filesystems unavailable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Account settings unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    filesystem_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Registered filesystems */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FilesystemVolume"][];
-                };
-            };
-            /** @description Missing or invalid credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing permission; or a limited credential (code limited_credential) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Filesystems disabled */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    filesystem_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateFilesystemVolume"];
-            };
-        };
-        responses: {
-            /** @description Volume created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid filesystem name */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing or invalid credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing permission; or a limited credential (code limited_credential) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Filesystems disabled */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Volume already exists */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    filesystem_delete: {
-        parameters: {
-            query?: {
-                /** @description Also remove a filesystem with an active writer */
-                force?: boolean;
-            };
-            header?: never;
-            path: {
-                /** @description Volume name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deletion accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Volume not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Volume busy or changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    filesystem_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Volume name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateFilesystemVolume"];
-            };
-        };
-        responses: {
-            /** @description Updated filesystem */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FilesystemVolume"];
-                };
-            };
-            /** @description Invalid window */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing or invalid credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Volume not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Volume changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    filesystem_access: {
-        parameters: {
-            query: {
-                /** @description Use protocol 2 for fenced mounts */
-                protocol: number;
-                /** @description Request read-only access */
-                reader?: boolean;
-            };
-            header?: never;
-            path: {
-                /** @description Volume name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Temporary access */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FilesystemGrant"];
-                };
-            };
-            /** @description Missing or invalid credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing permission; or a limited credential (code limited_credential) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Volume unavailable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    filesystem_session: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Volume name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FilesystemSession"];
-            };
-        };
-        responses: {
-            /** @description Current mount state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FilesystemState"];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing or invalid credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Missing permission; or a limited credential (code limited_credential) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Volume unavailable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Writer or revision changed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Storage unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    tenant_filesystem_volumes_enable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant id */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Switched on */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid API key */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Key lacks the required scope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited; retry after the Retry-After header */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    tenant_filesystem_volumes_disable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant id */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Switch removed */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid API key */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Key lacks the required scope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The tenant had no switch */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited; retry after the Retry-After header */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    tenant_filesystem_browser_enable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Personal tenant id */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FilesystemBrowserLogin"];
-            };
-        };
-        responses: {
-            /** @description Browser enabled */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Login does not match */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Admin scope required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Tenant not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Account settings unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    tenant_filesystem_browser_disable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Personal tenant id */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Browser disabled */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Admin scope required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Tenant not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Account settings unavailable */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
