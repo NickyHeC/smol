@@ -2645,46 +2645,6 @@ def _cloud_fetch_pooled(
 _URLLIB_USER_AGENT = f"Python-urllib/{sys.version_info.major}.{sys.version_info.minor}"
 
 
-def _cli_config_api_key() -> Optional[str]:
-    """API key from the smol CLI's stored login — ``smol login`` writes
-    ``api_key`` under ``[cloud]`` in ``<config-dir>/smolvm/config.toml``
-    (``$XDG_CONFIG_HOME``, defaulting to ``~/.config``). Returns ``None`` when
-    the file or key is absent or unreadable."""
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
-    path = os.path.join(base, "smolvm", "config.toml")
-    try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-    except OSError:
-        return None
-    try:
-        # Stdlib TOML parser on Python 3.11+; the hand parse below covers
-        # 3.9/3.10 (the package supports >=3.9) and malformed files.
-        import tomllib
-
-        cloud = tomllib.loads(text).get("cloud")
-        key = cloud.get("api_key") if isinstance(cloud, dict) else None
-        return key if isinstance(key, str) and key else None
-    except ModuleNotFoundError:
-        pass
-    except Exception:  # noqa: BLE001 - malformed TOML: fall through to the line parse
-        pass
-    in_cloud = False
-    for raw in text.splitlines():
-        line = raw.strip()
-        if line.startswith("["):
-            in_cloud = line == "[cloud]"
-        elif in_cloud and line.startswith("api_key"):
-            rest = line[len("api_key"):].lstrip()
-            if not rest.startswith("="):
-                continue
-            val = rest[1:].strip()
-            if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
-                val = val[1:-1]
-            return val or None
-    return None
-
-
 def _agent_reachable(base_url: str, api_key: str, machine_id: str) -> bool:
     """Best-effort readiness probe: a trivial in-guest exec that only succeeds
     once the agent is up. Used for machines with no published port, where the
@@ -2819,9 +2779,12 @@ def _scan_cloud_table(text: str) -> dict[str, Any]:
 
 
 def _token_is_expired(expires_at: Any) -> bool:
-    """True only when `token_expires_at` parses cleanly AND is in the past.
-    Conservative: any parse failure returns False so a valid key is never
-    blocked over a formatting quirk."""
+    """True only when `token_expires_at` parses cleanly AND is in the past. The
+    CLI records it as seconds since the epoch; older writers used an RFC 3339
+    stamp. Any parse failure returns False so a valid key is never blocked over
+    a formatting quirk."""
+    if isinstance(expires_at, int) or (isinstance(expires_at, str) and expires_at.isdigit()):
+        return int(expires_at) <= time.time()
     if not expires_at or not isinstance(expires_at, str):
         return False
     try:
@@ -2888,7 +2851,7 @@ def make_transport(config: MachineConfig, conn: Optional[ConnectOptions] = None)
         # credential and endpoint, which is the reuse `smol auth login`
         # promises.
         cli_key, cli_url = _cli_session()
-        api_key = explicit_key or cli_key or _cli_config_api_key()
+        api_key = explicit_key or cli_key
         if not api_key:
             raise InvalidConfigError(f"cloud target requires an api_key — {_NO_KEY_HINT}.")
         if not config.image:
@@ -3174,7 +3137,7 @@ def connect_transport(machine_id: str, conn: Optional[ConnectOptions] = None) ->
     # As in make_transport: the CLI-login fallback applies only once the cloud
     # target is already selected.
     cli_key, cli_url = _cli_session()
-    api_key = explicit_key or cli_key or _cli_config_api_key()
+    api_key = explicit_key or cli_key
     if not api_key:
         raise InvalidConfigError(f"connect requires an api_key — {_NO_KEY_HINT}.")
     base_url = (conn.base_url or os.environ.get("SMOL_CLOUD_URL") or cli_url or DEFAULT_CLOUD_URL).rstrip("/")
@@ -3306,7 +3269,7 @@ def _cloud_upload_checkpoint(
 def _cloud_credentials(conn: ConnectOptions, operation: str) -> tuple:
     explicit_key = conn.api_key or os.environ.get("SMOL_CLOUD_TOKEN")
     cli_key, cli_url = _cli_session()
-    api_key = explicit_key or cli_key or _cli_config_api_key()
+    api_key = explicit_key or cli_key
     if not api_key:
         raise InvalidConfigError(f"{operation} requires an api_key — {_NO_KEY_HINT}.")
     base_url = (

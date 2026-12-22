@@ -8,11 +8,14 @@ exec response) and the routes/verbs, plus NotSupported gating.
 import asyncio
 import base64
 import json
+import os
 import sys
+import tempfile
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
@@ -356,6 +359,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps({"id": "mach-flaky", "name": "flaky", "state": "started", "ready": True}).encode())
         if self.path == "/v1/machines" or self.path.startswith("/v1/machines?"):
             captured["list_path"] = self.path
+            captured["list_auth"] = self.headers.get("authorization")
             return self._send(200, json.dumps({"machines": [{
                 "id": MACHINE_ID, "name": "cloud-test", "state": "started", "ephemeral": False,
                 "labels": {"team": "x"}, "source": {"type": "image", "reference": "alpine"},
@@ -1034,6 +1038,29 @@ def main() -> int:
         # ---- platform surface a customer patched into the Node SDK ----
         Machine.probe(cloud)
         check("probe accepts a machine list", "list_path" in captured)
+        # A `smol auth login` session is reused until it expires; an expired one
+        # is no session, so the caller gets the login hint instead of a 401.
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            os.environ.pop("SMOL_CLOUD_TOKEN", None)
+            cli_config = Path(home, ".config", "smolvm", "config.toml")
+            cli_config.parent.mkdir(parents=True)
+            for label, table, reused in [
+                ("a live CLI session is reused",
+                 '[cloud]\napi_key = "smk_testkey"\ntoken_expires_at = 4102444800\n', True),
+                ("an expired CLI session (epoch seconds, as the CLI writes it) asks for a login",
+                 '[cloud]\napi_key = "smk_testkey"\ntoken_expires_at = 1700000000\n', False),
+                ("an expired CLI session (RFC 3339, as older CLIs wrote it) asks for a login",
+                 '[cloud]\napi_key = "smk_testkey"\ntoken_expires_at = "2020-01-01T00:00:00Z"\n', False),
+                ("a key outside [cloud] is not a CLI session", '[other]\napi_key = "smk_testkey"\n', False),
+            ]:
+                cli_config.write_text(table)
+                captured.pop("list_auth", None)
+                try:
+                    Machine.list(ConnectOptions(target="cloud", base_url=base))
+                    outcome = captured.get("list_auth")
+                except InvalidConfigError as e:
+                    outcome = "login hint" if "smol auth login" in str(e) else str(e)
+                check(label, outcome == ("Bearer smk_testkey" if reused else "login hint"), str(outcome))
         labelled = Machine.list(cloud, {"team": "x"})
         check("cloud list asks the server to filter by label",
               "label=team%3Dx" in str(captured.get("list_path")), str(captured.get("list_path")))
