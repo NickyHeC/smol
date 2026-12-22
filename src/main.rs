@@ -67,6 +67,9 @@ enum Commands {
     /// Manage machines on the smolfleet cloud (deploy, ls, rm, scale, shell)
     Cloud(commands::cloud::CloudCmd),
 
+    /// Publish managed agents on Smol Cloud
+    Agent(commands::agent::AgentCmd),
+
     /// Mount and manage Smol Cloud filesystems
     #[command(visible_alias = "filesystem")]
     Fs(commands::fs::FsCmd),
@@ -271,6 +274,7 @@ fn main() {
         Commands::Registry(cmd) => cmd.run(),
         Commands::Auth(cmd) => cmd.run(),
         Commands::Cloud(cmd) => cmd.run(),
+        Commands::Agent(cmd) => cmd.run(),
         Commands::Fs(cmd) => cmd.run(),
         Commands::Volume(cmd) => cmd.run(),
         Commands::Config(cmd) => cmd.run(),
