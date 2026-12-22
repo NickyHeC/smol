@@ -7,9 +7,12 @@
  *   npx tsx test/cloud-mock.ts
  */
 
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { CacheDisk, Machine, NotSupportedError, SmolError } from "../index";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CacheDisk, InvalidConfigError, Machine, NotSupportedError, SmolError } from "../index";
 
 let passed = 0;
 let failed = 0;
@@ -1439,6 +1442,33 @@ async function main(): Promise<void> {
   const labelled = await Machine.list(cloud, { labels: { team: "x" } });
   check("cloud list asks the server to filter by label", String(seen.listUrl).includes("label=team%3Dx"), String(seen.listUrl));
   check("cloud list keeps the server's labels", labelled.length === 1 && labelled[0]!.labels.team === "x", JSON.stringify(labelled));
+
+  // A `smol auth login` session is reused until it expires; an expired one is no
+  // session, so the caller gets the login hint instead of a 401.
+  const home = mkdtempSync(join(tmpdir(), "smol-cli-session-"));
+  const prevHome = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    mkdirSync(join(home, ".config", "smolvm"), { recursive: true });
+    for (const [label, table, reused] of [
+      ["a live CLI session is reused", '[cloud]\napi_key = "smk_session"\ntoken_expires_at = 4102444800\n', true],
+      ["an expired CLI session (epoch seconds, as the CLI writes it) asks for a login", '[cloud]\napi_key = "smk_session"\ntoken_expires_at = 1700000000\n', false],
+      ["an expired CLI session (RFC 3339, as older CLIs wrote it) asks for a login", '[cloud]\napi_key = "smk_session"\ntoken_expires_at = "2020-01-01T00:00:00Z"\n', false],
+      ["a key outside [cloud] is not a CLI session", '[other]\napi_key = "smk_session"\n', false],
+    ] as const) {
+      writeFileSync(join(home, ".config", "smolvm", "config.toml"), table);
+      seen.auth = null;
+      const outcome = await Machine.list({ target: "cloud", baseUrl }).then(
+        () => seen.auth,
+        (e: unknown) => (e instanceof InvalidConfigError && e.message.includes("smol auth login") ? "login hint" : String(e)),
+      );
+      check(label, outcome === (reused ? "Bearer smk_session" : "login hint"), String(outcome));
+    }
+  } finally {
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
+    rmSync(home, { recursive: true, force: true });
+  }
   const lm = await Machine.create({ image: "alpine", labels: { team: "x" } }, cloud);
   check("cloud create sends labels", seen.createBody?.labels?.team === "x", JSON.stringify(seen.createBody?.labels));
   const bg = await lm.exec(["sleep", "999"], { background: true });

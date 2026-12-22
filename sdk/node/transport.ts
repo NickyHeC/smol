@@ -263,32 +263,6 @@ function generateName(): string {
   return `smol-${Date.now().toString(36)}-${rand}`;
 }
 
-/** API key from the smol CLI's stored login — `smol login` writes `api_key`
- *  under `[cloud]` in `<config-dir>/smolvm/config.toml` (`$XDG_CONFIG_HOME`,
- *  defaulting to `~/.config`). Tiny line parse so the SDK stays
- *  dependency-free; returns undefined when the file or key is absent. */
-export function cliConfigApiKey(): string | undefined {
-  const base = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
-  let text: string;
-  try {
-    text = readFileSync(join(base, "smolvm", "config.toml"), "utf8");
-  } catch {
-    return undefined;
-  }
-  let inCloud = false;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (line.startsWith("[")) {
-      inCloud = line === "[cloud]";
-      continue;
-    }
-    if (!inCloud) continue;
-    const m = /^api_key\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(line);
-    if (m) return m[1] || m[2] || undefined;
-  }
-  return undefined;
-}
-
 function toNativeExecOptions(
   opts?: ExecOptions,
 ): NativeExecOptions | undefined {
@@ -2693,10 +2667,11 @@ function readCliCloudTable(): Record<string, string> {
 }
 
 function tokenIsExpired(expiresAt: string | undefined): boolean {
-  // Conservative: expired only when it parses cleanly AND is in the past, so a
-  // valid key is never blocked over a formatting quirk.
+  // The CLI records expiry as seconds since the epoch; older writers used an
+  // RFC 3339 stamp. Expired only when it parses cleanly AND is in the past, so
+  // a valid key is never blocked over a formatting quirk.
   if (!expiresAt) return false;
-  const ms = Date.parse(expiresAt);
+  const ms = /^\d+$/.test(expiresAt) ? Number(expiresAt) * 1000 : Date.parse(expiresAt);
   return !Number.isNaN(ms) && ms <= Date.now();
 }
 
@@ -2752,7 +2727,7 @@ export async function makeTransport(
     // Cloud is settled: NOW the CLI's stored login may supply the credential
     // and endpoint, which is the reuse `smol auth login` promises.
     const { apiKey: cliKey, endpoint: cliUrl } = cliSession(conn.target);
-    const key = explicitKey ?? cliKey ?? cliConfigApiKey();
+    const key = explicitKey ?? cliKey;
     if (!key) {
       throw new InvalidConfigError(
         `cloud target requires an API key — ${NO_KEY_HINT}.`,
@@ -2979,7 +2954,7 @@ export async function listMachines(
     // As in connectTransport: the CLI-login fallback applies only once the
     // cloud target is already selected.
     const { apiKey: cliKey, endpoint: cliUrl } = cliSession(conn.target);
-    const key = explicitKey ?? cliKey ?? cliConfigApiKey();
+    const key = explicitKey ?? cliKey;
     if (!key) {
       throw new InvalidConfigError(`list requires an API key — ${NO_KEY_HINT}.`);
     }
@@ -3132,7 +3107,7 @@ export async function connectTransport(
   // As in makeTransport: the CLI-login fallback applies only once the cloud
   // target is already selected.
   const { apiKey: cliKey, endpoint: cliUrl } = cliSession(conn.target);
-  const key = explicitKey ?? cliKey ?? cliConfigApiKey();
+  const key = explicitKey ?? cliKey;
   if (!key) {
     throw new InvalidConfigError(
       `connect requires an API key — ${NO_KEY_HINT}.`,
@@ -3278,7 +3253,7 @@ function cacheDiskBody(ref: CacheDiskRef): Schemas["MachineCacheDiskSpec"] {
 function cloudConnFor(conn: ConnectOptions, operation: string): CloudConn {
   const explicitKey = conn.apiKey ?? process.env.SMOL_CLOUD_TOKEN;
   const { apiKey: cliKey, endpoint: cliUrl } = cliSession(conn.target);
-  const key = explicitKey ?? cliKey ?? cliConfigApiKey();
+  const key = explicitKey ?? cliKey;
   if (!key) {
     throw new InvalidConfigError(`${operation} requires an API key — ${NO_KEY_HINT}.`);
   }

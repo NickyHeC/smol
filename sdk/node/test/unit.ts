@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { wrapNativeError, SmolError } from '../errors';
 import { adapterSha256, RolloutClient } from '../rollout';
-import { checkCloudFileSize, cliConfigApiKey, CLOUD_MAX_FILE_BYTES, egressPolicy, encodePath, errorSentence, resolveNetwork, selectsCloud, toNativeConfig, transferTimeoutMs } from '../transport';
+import { checkCloudFileSize, CLOUD_MAX_FILE_BYTES, egressPolicy, encodePath, errorSentence, resolveNetwork, selectsCloud, toNativeConfig, transferTimeoutMs } from '../transport';
 import { wireDefaultHardening } from '../assets';
 import { Machine } from '../machine';
 
@@ -230,47 +230,6 @@ check('rollout job preserves token prompts and sampling', () => {
   );
 });
 
-// --- cliConfigApiKey: read the smol CLI's stored login from config.toml ---
-const withXdg = (fn: (dir: string) => void) => {
-  const dir = mkdtempSync(join(tmpdir(), 'smol-sdk-unit-'));
-  const prev = process.env.XDG_CONFIG_HOME;
-  process.env.XDG_CONFIG_HOME = dir;
-  try {
-    fn(dir);
-  } finally {
-    if (prev === undefined) delete process.env.XDG_CONFIG_HOME;
-    else process.env.XDG_CONFIG_HOME = prev;
-    rmSync(dir, { recursive: true, force: true });
-  }
-};
-check('cliConfigApiKey: undefined when no config file exists', () => {
-  withXdg(() => assert.strictEqual(cliConfigApiKey(), undefined));
-});
-check('cliConfigApiKey: reads api_key from the [cloud] section', () => {
-  withXdg((dir) => {
-    mkdirSync(join(dir, 'smolvm'));
-    writeFileSync(
-      join(dir, 'smolvm', 'config.toml'),
-      '[images]\ndefault_registry = "docker.io"\n\n[cloud]\nendpoint = "https://api.example"\napi_key = "smk_from_cli"\n',
-    );
-    assert.strictEqual(cliConfigApiKey(), 'smk_from_cli');
-  });
-});
-check('cliConfigApiKey: ignores api_key outside [cloud]', () => {
-  withXdg((dir) => {
-    mkdirSync(join(dir, 'smolvm'));
-    writeFileSync(join(dir, 'smolvm', 'config.toml'), '[other]\napi_key = "smk_wrong"\n');
-    assert.strictEqual(cliConfigApiKey(), undefined);
-  });
-});
-check('cliConfigApiKey: empty api_key counts as absent', () => {
-  withXdg((dir) => {
-    mkdirSync(join(dir, 'smolvm'));
-    writeFileSync(join(dir, 'smolvm', 'config.toml'), '[cloud]\napi_key = ""\n');
-    assert.strictEqual(cliConfigApiKey(), undefined);
-  });
-});
-
 // --- selectsCloud: a stored CLI login must not flip the default off local ---
 const withCloudToken = (value: string | undefined, fn: () => void) => {
   const prev = process.env.SMOL_CLOUD_TOKEN;
@@ -289,14 +248,18 @@ check('selectsCloud: defaults to local with no explicit credential', () => {
 check('selectsCloud: a CLI login on disk does NOT select cloud', () => {
   // The regression: `smol auth login` writes config.toml, and reading it here
   // used to send every default create to the cloud.
-  withXdg((dir) => {
-    mkdirSync(join(dir, 'smolvm'));
-    writeFileSync(join(dir, 'smolvm', 'config.toml'), '[cloud]\napi_key = "smk_from_cli"\n');
-    withCloudToken(undefined, () => {
-      assert.strictEqual(cliConfigApiKey(), 'smk_from_cli'); // the key IS on disk
-      assert.strictEqual(selectsCloud({}), false); // and is still not a target vote
-    });
-  });
+  const home = mkdtempSync(join(tmpdir(), 'smol-sdk-unit-'));
+  const prev = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    mkdirSync(join(home, '.config', 'smolvm'), { recursive: true });
+    writeFileSync(join(home, '.config', 'smolvm', 'config.toml'), '[cloud]\napi_key = "smk_from_cli"\n');
+    withCloudToken(undefined, () => assert.strictEqual(selectsCloud({}), false));
+  } finally {
+    if (prev === undefined) delete process.env.HOME;
+    else process.env.HOME = prev;
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 check('selectsCloud: an explicit apiKey selects cloud', () => {
   withCloudToken(undefined, () =>
