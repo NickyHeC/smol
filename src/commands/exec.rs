@@ -134,7 +134,7 @@ impl ExecCmd {
         // A machine's location is an attribute, not a command path: resolve it
         // from the reference (+ optional --local/--cloud override), then route.
         let target = Target::from_flags(self.local, self.cloud)?;
-        let (location, handle) = resolve::locate(self.name.as_deref(), target)?;
+        let (location, handle, id) = resolve::locate(self.name.as_deref(), target)?;
         // Normalize `name` to the bare handle so the downstream paths (which
         // still key on a plain name/id) see no `local/`/`cloud/` prefix.
         self.name = Some(handle);
@@ -145,11 +145,11 @@ impl ExecCmd {
                 // uses the SSE exec endpoint (real-time, no output cap); a plain
                 // command uses the buffered HTTP exec.
                 if self.interactive || self.tty {
-                    self.run_cloud_interactive()
+                    self.run_cloud_interactive(id)
                 } else if self.stream {
-                    self.run_cloud_streaming()
+                    self.run_cloud_streaming(id)
                 } else {
-                    self.run_cloud()
+                    self.run_cloud(id)
                 }
             }
             Location::Local => self.run_local(),
@@ -325,7 +325,7 @@ impl ExecCmd {
         }
     }
 
-    fn run_cloud(self) -> anyhow::Result<()> {
+    fn run_cloud(self, id: Option<String>) -> anyhow::Result<()> {
         let user = self.user.clone();
         // Pre-validate before entering the cloud command helper
         let command = strip_separator(&self.command);
@@ -348,7 +348,7 @@ impl ExecCmd {
             anyhow::bail!("machine name or ID required for --cloud.\nUse: smol machine exec --cloud --name <NAME> -- <command>");
         }
 
-        super::cloud::run_cloud_command(name, |http, endpoint, id| async move {
+        super::cloud::run_cloud_command_on(name, id, |http, endpoint, id| async move {
             let mut body = serde_json::json!({
                 "command": command,
                 "env": env,
@@ -423,7 +423,7 @@ impl ExecCmd {
     /// large or long-running output (`--stream`). The server frames output as
     /// `event: stdout|stderr|error|exit` + `data:` lines (SSE); the `exit`
     /// event's data is JSON `{ "exitCode": N }`.
-    fn run_cloud_streaming(self) -> anyhow::Result<()> {
+    fn run_cloud_streaming(self, id: Option<String>) -> anyhow::Result<()> {
         let user = self.user.clone();
 
         let command = strip_separator(&self.command);
@@ -443,7 +443,7 @@ impl ExecCmd {
             anyhow::bail!("machine name or ID required for --cloud.\nUse: smol machine exec --cloud --stream --name <NAME> -- <command>");
         }
 
-        super::cloud::run_cloud_command(name, |http, endpoint, id| async move {
+        super::cloud::run_cloud_command_on(name, id, |http, endpoint, id| async move {
             use futures_util::StreamExt;
             use std::io::Write as _;
 
@@ -532,12 +532,12 @@ impl ExecCmd {
     /// (`GET /v1/machines/{id}/exec/interactive`). Stdin is streamed as binary
     /// frames, stdout arrives as binary frames, and resize/exit are JSON text
     /// frames — matching the node's protocol.
-    fn run_cloud_interactive(self) -> anyhow::Result<()> {
+    fn run_cloud_interactive(self, id: Option<String>) -> anyhow::Result<()> {
         // A terminal on a resumable exec where the control plane has them: a
         // dropped connection or a control restart reattaches, resending the
         // keystrokes the machine had not taken and skipping output already
         // shown.
-        if let Some(code) = self.run_cloud_attached()? {
+        if let Some(code) = self.run_cloud_attached(id.clone())? {
             std::process::exit(code);
         }
         // The interactive session is a WebSocket whose query carries only the
@@ -577,7 +577,10 @@ impl ExecCmd {
 
         let rt = tokio::runtime::Runtime::new()?;
         rt.block_on(async move {
-            let id = super::cloud::resolve_machine_id(&http, &endpoint, &name).await?;
+            let id = match id {
+                Some(id) => id,
+                None => super::cloud::resolve_machine_id(&http, &endpoint, &name).await?,
+            };
             let ws_base = endpoint
                 .replacen("https://", "wss://", 1)
                 .replacen("http://", "ws://", 1);
@@ -678,7 +681,7 @@ impl ExecCmd {
 impl ExecCmd {
     /// [`Self::run_cloud_interactive`] on a resumable exec. `None` when the
     /// control plane has no resumable execs.
-    fn run_cloud_attached(&self) -> anyhow::Result<Option<i32>> {
+    fn run_cloud_attached(&self, id: Option<String>) -> anyhow::Result<Option<i32>> {
         use futures_util::{SinkExt, StreamExt};
         use smolvm::agent::terminal;
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -710,7 +713,10 @@ impl ExecCmd {
 
         let rt = tokio::runtime::Runtime::new()?;
         let result = rt.block_on(async move {
-            let id = super::cloud::resolve_machine_id(&http, &endpoint, &name).await?;
+            let id = match id {
+                Some(id) => id,
+                None => super::cloud::resolve_machine_id(&http, &endpoint, &name).await?,
+            };
             let (cols, rows) = terminal::get_terminal_size().unwrap_or((80, 24));
             let mut body = serde_json::json!({
                 "command": command,

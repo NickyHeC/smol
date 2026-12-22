@@ -39,6 +39,16 @@ where
     F: FnOnce(reqwest::Client, String, String) -> Fut,
     Fut: std::future::Future<Output = Result<()>>,
 {
+    run_cloud_command_on(name, None, f)
+}
+
+/// [`run_cloud_command`] for a caller that may already hold the machine's id,
+/// which spares listing the fleet to resolve `name`.
+pub fn run_cloud_command_on<F, Fut>(name: Option<String>, id: Option<String>, f: F) -> Result<()>
+where
+    F: FnOnce(reqwest::Client, String, String) -> Fut,
+    Fut: std::future::Future<Output = Result<()>>,
+{
     let name_or_id =
         name.ok_or_else(|| anyhow::anyhow!("machine name or ID required for --cloud"))?;
 
@@ -49,7 +59,10 @@ where
     // Phase 2 (async): all network I/O once credentials are settled.
     let rt = tokio::runtime::Runtime::new()?;
     rt.block_on(async move {
-        let id = resolve_machine_id(&http, &endpoint, &name_or_id).await?;
+        let id = match id {
+            Some(id) => id,
+            None => resolve_machine_id(&http, &endpoint, &name_or_id).await?,
+        };
         f(http, endpoint, id).await
     })
 }

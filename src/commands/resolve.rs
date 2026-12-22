@@ -305,15 +305,10 @@ fn local_exists(name: &str) -> Result<bool> {
     Ok(exists)
 }
 
-/// Does a cloud machine with this name/id exist? Best-effort: `false` (not an
-/// error) when not logged in, so auto-resolution never forces a login.
-fn cloud_has(name: &str) -> Result<bool> {
-    match list_cloud()? {
-        Some(ms) => Ok(ms
-            .iter()
-            .any(|m| m.id == name || m.name.as_deref() == Some(name))),
-        None => Ok(false),
-    }
+/// The id of the cloud machine with this name/id, if one exists. Best-effort:
+/// `None` (not an error) when not logged in, so auto-resolution never forces a login.
+fn cloud_id(name: &str) -> Result<Option<String>> {
+    Ok(list_cloud()?.and_then(|ms| ms.into_iter().find(|m| m.matches_bare(name)).map(|m| m.id)))
 }
 
 /// Reconcile a reference's forced location (a `local/`/`cloud/` prefix or a
@@ -361,7 +356,9 @@ fn follow_move(name: &str) -> Result<Option<(Location, String)>> {
     Ok(Some((Location::Cloud, moved.id)))
 }
 
-/// Decide where a verb should act, returning `(location, bare_handle)`.
+/// Decide where a verb should act, returning `(location, bare_handle, cloud_id)`;
+/// `cloud_id` is set when the lookup below already found the cloud machine, so
+/// the verb need not list the fleet again to resolve the handle.
 ///
 /// Policy — an explicit `--local`/`--cloud` flag or a `local/`/`cloud/` prefix
 /// (or a `mach-…` id) wins with no enumeration. A bare name under `Auto` is
@@ -373,7 +370,10 @@ fn follow_move(name: &str) -> Result<Option<(Location, String)>> {
 /// A bare name that matches **nothing** is an error here: this is the policy for
 /// verbs that require an existing machine (`exec`, `shell`). Lifecycle verbs use
 /// [`route`] instead, which falls back to local so their own messaging speaks.
-pub fn locate(reference: Option<&str>, target: Target) -> Result<(Location, String)> {
+pub fn locate(
+    reference: Option<&str>,
+    target: Target,
+) -> Result<(Location, String, Option<String>)> {
     let (hint, bare) = hint_and_bare(reference, target)?;
 
     match hint {
@@ -381,22 +381,26 @@ pub fn locate(reference: Option<&str>, target: Target) -> Result<(Location, Stri
             let name = bare.ok_or_else(|| {
                 anyhow::anyhow!("machine name or ID required for a cloud machine")
             })?;
-            Ok((Location::Cloud, name))
+            Ok((Location::Cloud, name, None))
         }
         // Local (or forced-local) needs no existence check here — the caller's
         // connect path reports a missing machine, matching prior behavior.
-        Some(Location::Local) => Ok((Location::Local, bare.unwrap_or_else(|| "default".into()))),
+        Some(Location::Local) => Ok((
+            Location::Local,
+            bare.unwrap_or_else(|| "default".into()),
+            None,
+        )),
         None => match bare {
             // No name → the local `default` machine, offline, as before.
-            None => Ok((Location::Local, "default".into())),
+            None => Ok((Location::Local, "default".into(), None)),
             Some(name) => {
                 if local_exists(&name)? {
-                    if let Some(moved) = follow_move(&name)? {
-                        return Ok(moved);
+                    if let Some((location, handle)) = follow_move(&name)? {
+                        return Ok((location, handle, None));
                     }
-                    Ok((Location::Local, name))
-                } else if cloud_has(&name)? {
-                    Ok((Location::Cloud, name))
+                    Ok((Location::Local, name, None))
+                } else if let Some(id) = cloud_id(&name)? {
+                    Ok((Location::Cloud, name, Some(id)))
                 } else {
                     bail!(
                         "machine '{name}' not found locally or in the cloud \
@@ -453,7 +457,7 @@ fn route_with(
                         }
                     }
                     Ok((Location::Local, name))
-                } else if cloud_has(&name)? {
+                } else if cloud_id(&name)?.is_some() {
                     Ok((Location::Cloud, name))
                 } else {
                     // Unknown to both (or logged out): let the local verb report
@@ -513,32 +517,32 @@ mod tests {
         // Explicit --cloud → cloud, name preserved.
         assert_eq!(
             locate(Some("codex-box"), Target::Cloud).unwrap(),
-            (Location::Cloud, "codex-box".to_string())
+            (Location::Cloud, "codex-box".to_string(), None)
         );
         // Explicit --local → local.
         assert_eq!(
             locate(Some("myvm"), Target::Local).unwrap(),
-            (Location::Local, "myvm".to_string())
+            (Location::Local, "myvm".to_string(), None)
         );
         // cloud/ prefix under auto → cloud, prefix stripped.
         assert_eq!(
             locate(Some("cloud/codex-box"), Target::Auto).unwrap(),
-            (Location::Cloud, "codex-box".to_string())
+            (Location::Cloud, "codex-box".to_string(), None)
         );
         // local/ prefix under auto → local, prefix stripped.
         assert_eq!(
             locate(Some("local/myvm"), Target::Auto).unwrap(),
-            (Location::Local, "myvm".to_string())
+            (Location::Local, "myvm".to_string(), None)
         );
         // mach- id under auto → cloud without a prefix.
         assert_eq!(
             locate(Some("mach-abc123"), Target::Auto).unwrap(),
-            (Location::Cloud, "mach-abc123".to_string())
+            (Location::Cloud, "mach-abc123".to_string(), None)
         );
         // No reference → local default, offline.
         assert_eq!(
             locate(None, Target::Auto).unwrap(),
-            (Location::Local, "default".to_string())
+            (Location::Local, "default".to_string(), None)
         );
     }
 
