@@ -12,8 +12,9 @@ Global behavior:
 - Commands are grouped under nouns: `smol machine …` (a machine's whole
   lifecycle), `smol kubernetes …` (local Kubernetes clusters), `smol file …`
   (Smolfile), `smol pack …` (artifacts), `smol registry …` (registries),
-  `smol auth …` (login), `smol cloud …` (hosted machines), and `smol rollout …`
-  (fused policy generation). `smol run` (ephemeral one-shot) stays top-level.
+  `smol auth …` (login), `smol cloud …` (hosted machines), `smol agent …`
+  (managed agents), and `smol rollout …` (fused policy generation). `smol run`
+  (ephemeral one-shot) stays top-level.
 - **Local or cloud is resolved automatically.** `smol machine …` commands find a
   machine wherever it lives — local engine or smol cloud — so `smol machine ls`
   shows both. Force one side with `--local` / `--cloud`, or with a `local/<name>`
@@ -136,6 +137,28 @@ permission to exec, connect, or expect the workload to respond.
 > not need to list it yourself. A registry that serves image blobs from an
 > unrelated CDN (some private registries) may still need an extra `--allow-host`
 > for that CDN; the pull error names the host it could not reach.
+
+## Managed agents (`smol agent …`)
+
+A series is one named agent in one project. Publishing builds a numbered
+version of it, new sessions start from the current version, and a session keeps
+its machine and context from one turn to the next. These commands are cloud
+only; `--tenant ID` selects an organization, and commands that print a series
+or version take `--json`.
+
+```sh
+smol agent series create reviewer --project web --credential anthropic
+smol agent publish reviewer --harness claude-code --instructions AGENT.md --setup setup.sh
+```
+
+| Command | Description |
+|---------|-------------|
+| `smol agent series create <name> --project <project>` | Create a series. `--credential NAME` (repeatable) binds a stored credential in every session, and `--image` sets the image the `command` harness runs. Takes the switches of `series set`. |
+| `smol agent series ls` / `get <name>` | List series / show one with its versions and the sessions on each. |
+| `smol agent series set <name>` | Change the switches given and keep the rest: `--recovery auto\|manual`, `--rollout gradual\|manual`, `--grace-days DAYS`, `--idle-pause SECONDS\|off`. |
+| `smol agent series rm <name>` | Delete a series that has no sessions left. |
+| `smol agent publish <series>` | Build a version and make it current once it is ready. A failed build prints the end of its output, exits non-zero and leaves the current version in place. Describe it with `--harness`, `--model`, `--program`, `--instructions FILE`, `--setup FILE`, `--net`, `--allow-host`, `--build-host`, `--cpus`, `--mem` and `--arch`, or capture a running cloud machine with `--from-machine MACHINE`. `--no-promote` leaves the current version as it is; `--no-wait` returns once the build has started. |
+| `smol agent promote <series> <version>` | Make a ready version current, an older one included. |
 
 ## Config — `smol config …`
 
