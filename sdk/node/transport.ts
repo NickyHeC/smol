@@ -1278,6 +1278,7 @@ export async function cloudFetch<T = unknown>(
   path: string,
   opts: {
     json?: unknown;
+    headers?: Record<string, string>;
     body?: Buffer;
     accept?: "json" | "bytes" | "text" | "response";
     timeoutMs?: number;
@@ -1337,6 +1338,7 @@ async function cloudFetchOnce<T = unknown>(
   path: string,
   opts: {
     json?: unknown;
+    headers?: Record<string, string>;
     body?: Buffer;
     accept?: "json" | "bytes" | "text" | "response";
     timeoutMs?: number;
@@ -1344,6 +1346,7 @@ async function cloudFetchOnce<T = unknown>(
   },
 ): Promise<T> {
   const headers: Record<string, string> = {
+    ...opts.headers,
     authorization: `Bearer ${conn.apiKey}`,
   };
   let body: BodyInit | undefined;
