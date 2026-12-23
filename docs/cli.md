@@ -12,8 +12,9 @@ Global behavior:
 - Commands are grouped under nouns: `smol machine …` (a machine's whole
   lifecycle), `smol kubernetes …` (local Kubernetes clusters), `smol file …`
   (Smolfile), `smol pack …` (artifacts), `smol registry …` (registries),
-  `smol auth …` (login), `smol cloud …` (hosted machines), and `smol rollout …`
-  (fused policy generation). `smol run` (ephemeral one-shot) stays top-level.
+  `smol auth …` (login), `smol cloud …` (hosted machines), `smol agent …`
+  (managed agents), and `smol rollout …` (fused policy generation). `smol run`
+  (ephemeral one-shot) stays top-level.
 - **Local or cloud is resolved automatically.** `smol machine …` commands find a
   machine wherever it lives — local engine or smol cloud — so `smol machine ls`
   shows both. Force one side with `--local` / `--cloud`, or with a `local/<name>`
@@ -153,6 +154,42 @@ smol credential set anthropic=ANTHROPIC_API_KEY@api.anthropic.com
 | `smol credential set <NAME=ENV_VAR@HOST[,HOST...]>` | Store a credential, or replace the one under its name. The value is read from `ENV_VAR` in the command's environment, never from the command line. |
 | `smol credential ls` | List stored credentials with their variable and hosts, never their values. |
 | `smol credential rm <name>` | Delete a stored credential, so new machines no longer get it. |
+
+## Managed agents (`smol agent …`)
+
+An agent belongs to one project. Publishing builds a numbered version of it, new
+sessions start from the current version, and a session keeps its machine and
+context from one turn to the next. The API calls an agent a series. These commands are cloud
+only; `--tenant ID` selects an organization, and `ls`, `get`, `publish` and
+`run` take `--json`.
+
+```sh
+smol credential set anthropic=ANTHROPIC_API_KEY@api.anthropic.com
+smol agent create reviewer --project web --credential anthropic
+smol agent publish reviewer --harness claude-code --instructions AGENT.md --setup setup.sh
+smol agent run reviewer "Review the open changes" --name monday
+smol agent run reviewer "Now fix what you found" --name monday
+smol agent session rm monday
+```
+
+| Command | Description |
+|---------|-------------|
+| `smol agent create <name> --project <project>` | Create an agent. `--credential NAME` (repeatable) binds a stored credential in every session, and `--image` sets the image the `command` harness runs. Takes the switches of `set`. |
+| `smol agent ls` / `get <name>` | List agents / show one with its versions and the sessions on each. |
+| `smol agent set <name>` | Change the switches given and keep the rest: `--recovery auto\|manual`, `--rollout gradual\|manual`, `--grace-days DAYS`, `--idle-pause SECONDS\|off`. |
+| `smol agent rm <name>` | Delete an agent that has no sessions left. |
+| `smol agent publish <agent>` | Build a version and make it current once it is ready. A failed build prints the end of its output, exits non-zero and leaves the current version in place. Describe it with `--harness`, `--model`, `--program`, `--instructions FILE`, `--setup FILE`, `--net`, `--allow-host`, `--build-host`, `--cpus`, `--mem`, `--arch`, `--desktop`, `--no-checkpoints` and `--build-timeout`. `--no-promote` leaves the current version as it is; `--no-wait` returns once the build has started. |
+| `smol agent promote <agent> <version>` | Make a ready version current, an older one included. |
+| `smol agent run <agent> [prompt]` | Start a session and send it a prompt, or only start it. The answer goes to stdout and tool activity to stderr; a failed turn exits non-zero. `--name` reuses a session, `--version N` starts from a version that is not current, `--timeout SECONDS` limits the turn, `--rm` ends the session afterwards. Interrupting the command does not stop the turn. |
+| `smol agent session ls` | List sessions (`--agent NAME` for one agent). |
+| `smol agent session get <name>` | Show a session's status with the reason, its turns, and what it takes next. |
+| `smol agent session cancel <name>` | Stop the running turn and keep the session. |
+| `smol agent session pause <name>` / `resume <name>` | Checkpoint and stop the session's machine / start it again. The next turn also resumes it. |
+| `smol agent session rewind <name> <turn>` | Put the session back to right after an earlier turn. Later turns are lost. |
+| `smol agent session branch <name> <turn>` | Start a new session from right after a turn (`--as NAME`), keeping this one. |
+| `smol agent session rm <name>` | Cancel the running turn if there is one, then delete the session and its machine. |
+| `smol agent session recover <name>` | Continue a failed session from its newest checkpointed turn as a new session (`--as NAME`), keeping the failed one. When no turn finished, delete the session and start it again under its name. |
+| `smol agent session detach <name>` | Turn the session's machine into a plain cloud machine. This cannot be undone. |
 
 ## Config — `smol config …`
 

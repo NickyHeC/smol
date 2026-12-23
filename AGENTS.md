@@ -103,6 +103,10 @@ Both SDKs expose the same surface (camelCase in Node, snake_case in Python).
 | Branch | `branch`, `branchBatch` (`fork`/`forkBatch` compatibility aliases) |
 | Rollouts | `assign` → `Episode` (`exec`, `heartbeat`, `complete`, `status`), `rewardFork` |
 
+Managed agents are cloud only and have a client of their own in both SDKs,
+`AgentClient`: `series` (`create`, `publish`, `promote`, ...) and, by session name,
+`start`, `send`, `stream`, `events`, `cancel`, `recover`, `restart`, `end`, `detach`.
+
 🔴 **`create()` waits until the guest agent is reachable.** A *cloud* machine
 reporting state `started` only means the VM launched — not that it can accept
 work. Use `create()`/`waitUntilReady()` rather than polling for `started`.
@@ -130,6 +134,7 @@ Full reference in [`docs/cli.md`](docs/cli.md); `smol <command> --help` for flag
 | `smol auth …` | Cloud authentication |
 | `smol fs …` | Create and mount Smol Cloud filesystems |
 | `smol cloud …` | Deploy, exec, scale, export on smol cloud |
+| `smol agent …` | Managed agents: create, ls, get, set, rm, publish, promote, run; `session` ls, get, cancel, pause, resume, rewind, branch, recover, detach, rm |
 | `smol credential …` | Secrets stored on smol cloud that machines and agents use without seeing |
 | `smol rollout …` | Fused policy rollouts (LoRA versions on a CUDA node) |
 | `smol config …` | Local configuration |
