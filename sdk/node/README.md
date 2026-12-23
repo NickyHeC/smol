@@ -413,6 +413,53 @@ const page = await job.output({ stream: "stderr", offset: 0 }); // then page.nex
 `state` is `"lost"` if the machine stopped under the job. `job.cancel()` stops
 it (exit 143), and `m.job(id)` picks a job up again from another process.
 
+## Managed agents (cloud)
+
+Run a coding agent for each of your users. A **series** names the agent once
+and holds its numbered versions; a **session** is one running copy, addressed
+by name, in a machine of its own. Each **turn** is one prompt and its result:
+
+```ts
+import { AgentClient, SmolError } from "smolmachines";
+
+const agents = new AgentClient();                                // SMOL_CLOUD_TOKEN, or { apiKey }
+await agents.series.create({ name: "support", project: "agents", credentials: ["anthropic"] });
+await agents.series.publish("support", { harness: "claude-code", instructions: "Be brief." });
+
+await agents.start("support", "support-u123");
+const turn = await agents.send("support-u123", "Where is my order?");
+console.log(turn.status, turn.result);                           // a failed turn is returned, not thrown
+for await (const item of agents.stream("support-u123", "And the next one?")) {
+  if (item.kind === "event" && item.event.type === "text") process.stdout.write(item.event.text);
+}
+await agents.end("support-u123");                                // deletes the session and its machine
+```
+
+`publish` waits for the build and throws `BUILD_FAILED` with its output. Streams
+resume by themselves after a dropped connection; `events` follows a whole
+session. `cancel`, `pause`, `resume`, `rewind`, `branch`, `detach`, `usage`,
+`logs` and `viewToken` act on a session by name.
+
+A session says why it is in its state (`reason`, `message`) and what it takes
+now (`next`), and so does the error of a refused turn (`reason`, `detail`,
+`next`). `send` waits out a recovery the platform is making. `recover`
+continues a failed session from its newest checkpoint under a new name;
+`restart` starts the same name afresh, for one retired with an old version:
+
+```ts
+try {
+  await agents.send("support-u123", prompt);
+} catch (e) {
+  if (!(e instanceof SmolError && e.code === "RETIRED")) throw e;
+  await agents.restart("support-u123");
+  await agents.send("support-u123", prompt);
+}
+```
+
+A key limited to one series (`agent:run:<series id>`) can make every session
+call but `logs`, `detach`, a view token with `control`, and a start that names a
+`version`.
+
 ## Building from source
 
 This package's native core lives alongside it (Rust, `src/*.rs`) and links the

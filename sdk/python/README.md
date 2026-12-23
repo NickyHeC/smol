@@ -539,6 +539,54 @@ page = job.output(stream="stderr", offset=0)  # then page.next_offset
 it (exit 143), and `m.job(job_id)` picks a job up again from another process.
 `AsyncMachine.start_job` returns an `AsyncJob` with the same methods.
 
+## Managed agents (cloud)
+
+Run a coding agent for each of your users. A **series** names the agent once
+and holds its numbered versions; a **session** is one running copy, addressed
+by name, in a machine of its own. Each **turn** is one prompt and its result:
+
+```python
+from smol import AgentClient, AgentVersionSpec, SmolError
+
+agents = AgentClient()                                            # SMOL_CLOUD_TOKEN, or ConnectOptions(api_key=...)
+agents.series.create("support", project="agents", credentials=["anthropic"])
+agents.series.publish("support", AgentVersionSpec(harness="claude-code", instructions="Be brief."))
+
+agents.start("support", "support-u123")
+turn = agents.send("support-u123", "Where is my order?")
+print(turn.status, turn.result)                                   # a failed turn is returned, not raised
+for item in agents.stream("support-u123", "And the next one?"):
+    if item.kind == "event" and item.event["type"] == "text":
+        print(item.event["text"], end="")
+agents.end("support-u123")                                        # deletes the session and its machine
+```
+
+`publish` waits for the build and raises `BUILD_FAILED` with its output. Streams
+resume by themselves after a dropped connection; `events` follows a whole
+session. `cancel`, `pause`, `resume`, `rewind`, `branch`, `detach`, `usage`,
+`logs` and `view_token` act on a session by name. The calls block; from async
+code run them with `asyncio.to_thread`.
+
+A session says why it is in its state (`reason`, `message`) and what it takes
+now (`next`), and so does the error of a refused turn (`reason`, `detail`,
+`next`). `send` waits out a recovery the platform is making. `recover`
+continues a failed session from its newest checkpoint under a new name;
+`restart` starts the same name afresh, for one retired with an old version:
+
+```python
+try:
+    agents.send("support-u123", prompt)
+except SmolError as e:
+    if e.code != "RETIRED":
+        raise
+    agents.restart("support-u123")
+    agents.send("support-u123", prompt)
+```
+
+A key limited to one series (`agent:run:<series id>`) can make every session
+call but `logs`, `detach`, a view token with `control`, and a start that names a
+`version`.
+
 ## Install / build from source
 The cloud path is pure Python. The local path needs the native extension, which
 links `libkrun` from the sibling `smolvm` repo (three levels up).
