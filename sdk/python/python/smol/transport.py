@@ -2240,6 +2240,7 @@ def _cloud_error(status: int, raw: str, headers: Any, what: str) -> SmolError:
         problem_code=problem_code,
         retryable=retryable if isinstance(retryable, bool) else _retryable_status(status),
         retry_after_s=_retry_after_s(headers.get("retry-after") if headers else None),
+        detail=str(problem.get("detail") or raw),
     )
 
 
