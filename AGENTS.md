@@ -103,6 +103,10 @@ Both SDKs expose the same surface (camelCase in Node, snake_case in Python).
 | Branch | `branch`, `branchBatch` (`fork`/`forkBatch` compatibility aliases) |
 | Rollouts | `assign` → `Episode` (`exec`, `heartbeat`, `complete`, `status`), `rewardFork` |
 
+Managed agents are cloud only and have a client of their own in both SDKs,
+`AgentClient`: `series` (`create`, `publish`, `promote`, ...) and, by session name,
+`start`, `send`, `stream`, `events`, `cancel`, `recover`, `restart`, `end`, `detach`.
+
 🔴 **`create()` waits until the guest agent is reachable.** A *cloud* machine
 reporting state `started` only means the VM launched — not that it can accept
 work. Use `create()`/`waitUntilReady()` rather than polling for `started`.
