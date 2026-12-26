@@ -1546,7 +1546,7 @@
           "agents"
         ],
         "summary": "Publish a version.",
-        "description": "Builds the spec into a checkpoint in the series' project, as the series, and makes it current\nonce ready unless `promote=false`. Requires `agent:write` for the series.",
+        "description": "Builds the spec into a checkpoint in the series' project, as the series, and makes it current\nonce ready unless `promote=false`. Requires `agent:write` for the series.\n\nWith `fromMachine` the version is captured instead (`kind: captured`): the machine is\ncheckpointed as the caller, that checkpoint is restored as the series binding exactly the\nseries' credentials, the instructions are written and the harness must answer `--version`\n(a `command` harness must be on the path).\nThe machine must be in the series' project, bind every series credential, be started, hold\nno cache disk and no volume but its own disk, and reach hosts rather than address ranges; its\nnetwork, with the harness's own hosts added, and its size become the version's. Also requires\n`machine:read` and `machine:create` over the machine, so never a series key.",
         "operationId": "agent_version_publish",
         "parameters": [
           {
@@ -1630,7 +1630,7 @@
             }
           },
           "422": {
-            "description": "The spec breaks a limit, or the series holds no credential the harness reads",
+            "description": "The spec breaks a limit, the series holds no credential the harness reads, or `fromMachine` names a machine the series cannot keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -5973,7 +5973,7 @@
             }
           },
           "403": {
-            "description": "Key lacks the required scope; or a limited credential would bind a credential, name a cache disk, or copy a volume or cache disk its source held (code limited_credential)",
+            "description": "Key lacks the required scope; or a limited credential would bind a credential, name a cache disk, or copy a cache disk or a volume, other than its machine's own disk, that its source held (code limited_credential)",
             "content": {
               "application/json": {
                 "schema": {
@@ -20912,6 +20912,7 @@
         "description": "A version of a series: `building`, then `ready` or `failed`; `pruned` once retention drops its\ncheckpoint.",
         "required": [
           "version",
+          "kind",
           "status",
           "current",
           "spec",
@@ -20930,6 +20931,16 @@
               "null"
             ]
           },
+          "kind": {
+            "$ref": "#/components/schemas/AgentVersionKind"
+          },
+          "sourceCheckpoint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "While a captured version builds: the checkpoint taken of the source machine, deleted once\nthe build ends."
+          },
           "spec": {
             "$ref": "#/components/schemas/AgentVersionSpec"
           },
@@ -20942,6 +20953,14 @@
             "minimum": 0
           }
         }
+      },
+      "AgentVersionKind": {
+        "type": "string",
+        "description": "How a version was made: built from its spec, or captured from a machine (`spec.fromMachine`).",
+        "enum": [
+          "spec",
+          "captured"
+        ]
       },
       "AgentVersionListPage": {
         "type": "object",
@@ -21016,6 +21035,13 @@
           },
           "desktop": {
             "type": "boolean"
+          },
+          "fromMachine": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A machine in the series' project to capture instead of building: the version starts from\nits disk, network and size, binding the series' credentials, which the machine must bind."
           },
           "harness": {
             "type": [

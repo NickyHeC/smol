@@ -185,6 +185,9 @@ struct PublishArgs {
     /// Shell script run once, when the version is built
     #[arg(long, value_name = "FILE")]
     setup: Option<PathBuf>,
+    /// Capture this running cloud machine instead of building, by name or ID
+    #[arg(long, value_name = "MACHINE")]
+    from_machine: Option<String>,
     /// Allow all outbound traffic
     #[arg(long)]
     net: bool,
@@ -411,6 +414,9 @@ fn publish(api: &Client, args: PublishArgs) -> Result<()> {
         .transpose()
     };
     let spec = AgentVersionSpec {
+        from_machine: (args.from_machine)
+            .map(|machine| api.resolve_id(&machine))
+            .transpose()?,
         harness: args.harness,
         model: args.model,
         program: (args.program.as_deref())

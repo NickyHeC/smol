@@ -899,6 +899,9 @@ pub struct UpdateAgentSeries {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AgentVersionSpec {
+    /// Capture this machine instead of building.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from_machine: Option<String>,
     /// `claude-code`, `codex`, `opencode` or `command`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub harness: Option<String>,

@@ -92,7 +92,7 @@ def turn(index: int, **more) -> dict:
 
 def publishing(agents: AgentClient) -> None:
     def version(status: str, **more) -> dict:
-        base = {"version": 2, "status": status, "current": False, "spec": {}}
+        base = {"version": 2, "status": status, "current": False, "kind": "spec", "spec": {}}
         return {**base, "createdAt": "t", **more}
 
     ends = [version("building"), version("ready"), version("ready", current=True)]

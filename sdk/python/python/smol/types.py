@@ -665,6 +665,8 @@ class AgentVersionSpec:
     desktop: Optional[bool] = None
     checkpoints: Optional[bool] = None
     build_timeout_seconds: Optional[int] = None
+    from_machine: Optional[str] = None
+    """A machine to capture instead of building one."""
 
 
 @dataclass
@@ -675,10 +677,12 @@ class AgentVersion:
     status: str
     """``building``, ``ready``, ``failed`` or ``pruned``."""
     current: bool
+    kind: str
     spec: AgentVersionSpec
     created_at: str
     error: Optional[str] = None
     """Why the build failed, with its output."""
+    source_checkpoint: Optional[str] = None
 
 
 @dataclass

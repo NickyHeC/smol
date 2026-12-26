@@ -309,6 +309,15 @@ export interface paths {
          * Publish a version.
          * @description Builds the spec into a checkpoint in the series' project, as the series, and makes it current
          *     once ready unless `promote=false`. Requires `agent:write` for the series.
+         *
+         *     With `fromMachine` the version is captured instead (`kind: captured`): the machine is
+         *     checkpointed as the caller, that checkpoint is restored as the series binding exactly the
+         *     series' credentials, the instructions are written and the harness must answer `--version`
+         *     (a `command` harness must be on the path).
+         *     The machine must be in the series' project, bind every series credential, be started, hold
+         *     no cache disk and no volume but its own disk, and reach hosts rather than address ranges; its
+         *     network, with the harness's own hosts added, and its size become the version's. Also requires
+         *     `machine:read` and `machine:create` over the machine, so never a series key.
          */
         post: operations["agent_version_publish"];
         delete?: never;
@@ -3824,11 +3833,22 @@ export interface components {
             createdAt: string;
             current: boolean;
             error?: string | null;
+            kind: components["schemas"]["AgentVersionKind"];
+            /**
+             * @description While a captured version builds: the checkpoint taken of the source machine, deleted once
+             *     the build ends.
+             */
+            sourceCheckpoint?: string | null;
             spec: components["schemas"]["AgentVersionSpec"];
             status: string;
             /** Format: int64 */
             version: number;
         };
+        /**
+         * @description How a version was made: built from its spec, or captured from a machine (`spec.fromMachine`).
+         * @enum {string}
+         */
+        AgentVersionKind: "spec" | "captured";
         AgentVersionListPage: {
             items: components["schemas"]["AgentVersionInfo"][];
             /**
@@ -3857,6 +3877,11 @@ export interface components {
             /** Format: int32 */
             cpus?: number | null;
             desktop?: boolean;
+            /**
+             * @description A machine in the series' project to capture instead of building: the version starts from
+             *     its disk, network and size, binding the series' credentials, which the machine must bind.
+             */
+            fromMachine?: string | null;
             /** @description `claude-code` (default), `codex`, `opencode`, or `command`. */
             harness?: string | null;
             /** @description Written to `/workspace/CLAUDE.md` (Claude Code) or `/workspace/AGENTS.md`; at most 64 KiB. */
@@ -8443,7 +8468,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The spec breaks a limit, or the series holds no credential the harness reads */
+            /** @description The spec breaks a limit, the series holds no credential the harness reads, or `fromMachine` names a machine the series cannot keep */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11862,7 +11887,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Key lacks the required scope; or a limited credential would bind a credential, name a cache disk, or copy a volume or cache disk its source held (code limited_credential) */
+            /** @description Key lacks the required scope; or a limited credential would bind a credential, name a cache disk, or copy a cache disk or a volume, other than its machine's own disk, that its source held (code limited_credential) */
             403: {
                 headers: {
                     [name: string]: unknown;
