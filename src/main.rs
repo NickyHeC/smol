@@ -68,8 +68,6 @@ enum Commands {
     Cloud(commands::cloud::CloudCmd),
 
     /// Publish and run managed agents on Smol Cloud
-    // Out of the command list while managed agents are tested.
-    #[command(hide = true)]
     Agent(commands::agent::AgentCmd),
 
     /// Mount and manage Smol Cloud filesystems
